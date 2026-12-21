@@ -1,0 +1,10 @@
+import { connect } from 'inngest/connect';
+if(!process.env.INNGEST_EVENT_KEY||!process.env.INNGEST_SIGNING_KEY)throw Error('Set INNGEST_EVENT_KEY and INNGEST_SIGNING_KEY in .env first.');
+process.env.PORT=process.env.CLOUD_PORT||'3002';
+process.env.DATA_DIR=process.env.CLOUD_DATA_DIR||'./data/cloud';
+process.env.INNGEST_DEV='0';
+const {inngest,functions}=await import('./workflow.js');
+const connection=await connect({apps:[{client:inngest,functions}],maxWorkerConcurrency:20});
+console.log('Inngest Cloud worker connected. No secret values are logged.');
+await import('./index.js');
+await connection.closed;

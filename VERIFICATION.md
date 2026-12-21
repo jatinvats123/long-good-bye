@@ -1,13 +1,20 @@
-The local build was tested against Inngest Dev Server 1.58.0 and SDK 4.28.1 on Node.js 24.13.0.
+Verified on 21 December 2026 with Node.js 24.13.0, Inngest SDK 4.28.1 and Dev Server 1.58.0.
 
-Four persistence tests passed, including retry-safe writes, transaction rollback, separate meeting tokens and terminal state protection.
+Eight unit tests passed. They cover retry-safe writes, transaction rollback, meeting-token isolation, terminal-state protection, counter deduplication, the weekly calendar, Gemini text parsing and explicit provider fallback.
 
-The browser test passed the complete desktop and 390-pixel mobile playthroughs with no page errors or horizontal overflow. It restored the meeting after a spotlight refresh, reached one successful exit, found all twelve operation categories in the real trace, submitted a real feedback vote and downloaded the meeting receipt.
+The real local scheduler integration passed all twelve primitive categories. All eleven copies recorded unmute → wave → queued → bye → leave exactly once. Maximum concurrent speakers was three. The urgent copy spoke before an already-queued copy. All four sabotage controls, step retry recovery, the no-wave ending, unauthorized reads, oversized actions and the recurring calendar were verified. Inngest's run API independently confirmed the first exit timer was Cancelled. The final normal local playthrough took 110 seconds.
 
-The API check passed an optional scripted Wi-Fi failure and recovery, three waves settling into one farewell, two isolated visitor meetings, duplicate declines and exactly one final exit. The scheduler's run API independently returned Cancelled for the first exit child. Unauthorized reads returned 404. Oversized public actions returned 413.
+Desktop and 390-pixel mobile browser playthroughs passed with no page errors or horizontal overflow. Checks covered W, H, keyboard mic hunt, fast-forward, server autoplay, live run links, three downloads and the phone cameo. Refresh preserved the three earlier photo frames, and the final frame was added after leaving. Meeting requests contained metadata only, with no video or image uploads. A separate early-exit check confirmed cancelled work does not leave the UI promising unfinished minutes.
 
-The synthetic-camera test loaded the local MediaPipe hand model, displayed video, released the camera when switched off and handled permission denial. Enabling the camera made zero POST requests. A real person's wave detection has not been manually calibrated.
+Synthetic-camera checks initialized the local MediaPipe model, displayed video, released camera tracks and handled permission denial. Enabling the camera sent zero POST requests. A real person's gestures still need manual calibration.
 
-Camera-off mode uses a static stock portrait. Personal prerecorded character performances are not included. Cloud hosting and experiment scoring against a Cloud run are not verified. The local experiment selects a variant and stores real votes, while Cloud scoring code needs the deployment's Inngest keys.
+The final normal Inngest Cloud playthrough took 116 seconds. Gemini generated actual Corporate minutes using gemini-3.5-flash-lite. A minutes download triggered a deferred true score attributed to the original experiment. The named score was independently found in that original run's Cloud trace. The v2 REST API returned COMPLETED for the parent and CANCELLED for the first exit child. Priority overtaking and the three-speaker limit also passed on Cloud.
 
-Run the checks described in README.md to reproduce these results. Screenshots and local session data are intentionally excluded from Git.
+Cloud evidence:
+- Parent run: 01MACBY9GRP127C5WVNDZMZ3SR
+- Deferred scorer: 01MACC26H4RPRRX3GA0V9N8P97
+- A separate no-download run reached the full 15-minute window and submitted false with no downloads recorded. Its score was present in the original Cloud trace: 01MACAJ9EMK3F1GM4ZA8HG9JNT.
+
+These outcomes measure the browser-triggered download, not whether someone later opened the file. Cloud scoring and orchestration are live through an outbound Connect worker. The frontend is currently served locally on port 3002; a public submission URL still needs hosting.
+
+Camera-off mode uses a labeled stock portrait. Personal prerecorded performances and the optional fish opening, palm-held door and BYE recording are not included. Screenshots, gameplay data, photos and credentials are excluded from Git. Reproduction commands are in README.md.

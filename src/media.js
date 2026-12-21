@@ -58,10 +58,12 @@ export class Camera {
   this.raf=requestAnimationFrame(this.sample);
  };
  capture(){if(this.active){this.clip=[...this.frames];this.recordUntil=performance.now()+1000;}}
- draw(canvas,index,isOriginal=false) {
+ draw(canvas,index,isOriginal=false,tileState=null) {
   const ctx=canvas.getContext('2d');let source=this.video;
   if(!isOriginal&&this.clip.length){
-   const frozen=index===9;const frame=frozen?Math.floor(this.clip.length*.63):Math.floor((performance.now()/110+index*5)%this.clip.length);
+   const frozen=tileState?.frozen;
+   const frame=frozen?Math.floor(this.clip.length*.63):tileState?.action==='wave'?
+    Math.floor(((Date.now()-tileState.actionAt+(tileState.clipOffsetMs||0))/110)%this.clip.length):this.clip.length-1;
    source=this.clip[Math.max(0,Math.min(frame,this.clip.length-1))];
   }
   if(!this.active||!source || (source===this.video&&this.video.readyState<2))return;
@@ -79,5 +81,16 @@ export class Sound {
   if(!this.enabled||!this.ctx)return;
   const notes=kind==='interrupt'?[440,330,220]:kind==='exit'?[523,392,261]:[587,784];
   notes.forEach((f,i)=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime+i*.1;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);g.connect(this.ctx.destination);o.start(t);o.stop(t+.21);});
+ }
+ hunt(leaking,proximity){
+  if(!this.enabled||!this.ctx||!leaking){if(this.noiseGain)this.noiseGain.gain.value=0;return;}
+  if(!this.noise){
+   const buffer=this.ctx.createBuffer(1,this.ctx.sampleRate,this.ctx.sampleRate),data=buffer.getChannelData(0);
+   for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.3;
+   this.noise=this.ctx.createBufferSource();this.noise.buffer=buffer;this.noise.loop=true;
+   this.filter=this.ctx.createBiquadFilter();this.filter.type='lowpass';this.noiseGain=this.ctx.createGain();
+   this.noise.connect(this.filter);this.filter.connect(this.noiseGain);this.noiseGain.connect(this.ctx.destination);this.noise.start();
+  }
+  this.filter.frequency.value=180+proximity*3800;this.noiseGain.gain.value=.015+proximity*.22;
  }
 }

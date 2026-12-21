@@ -1,48 +1,56 @@
 import assert from 'node:assert/strict';
-import { writeFile, mkdir } from 'node:fs/promises';
-const base='http://127.0.0.1:3001';
-const pause=ms=>new Promise(r=>setTimeout(r,ms));
-async function request(path,session,body) {
- const r=await fetch(base+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(session?{'X-Meeting-Token':session.token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+import { writeFile,mkdir } from 'node:fs/promises';
+const base='http://127.0.0.1:3001',pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function request(path,s,body){
+ const r=await fetch(base+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(s?{'X-Meeting-Token':s.token}:{})},...(body?{body:JSON.stringify(body)}:{})});
  return {status:r.status,body:await r.json()};
 }
-async function get(s){return (await request('/api/meetings/'+s.id,s)).body;}
-async function until(s,test,timeout=100000){
- const start=Date.now();while(Date.now()-start<timeout){const state=await get(s);if(test(state))return state;await pause(300);}throw Error('Timed out waiting for '+s.id+'; '+JSON.stringify(await get(s)));
+const get=async s=>(await request('/api/meetings/'+s.id,s)).body;
+async function until(s,test,timeout=180000){
+ const start=Date.now();while(Date.now()-start<timeout){const state=await get(s);if(test(state))return state;await pause(400);}
+ throw Error('Timed out: '+JSON.stringify(await get(s)));
 }
-const a=(await request('/api/meetings',null,{chaos:true})).body;
-const b=(await request('/api/meetings',null,{})).body;
+const act=(s,action,data={})=>request('/api/meetings/'+s.id+'/action',s,{action,...data,requestId:crypto.randomUUID()});
+const a=(await request('/api/meetings',null,{fast:true,autoplay:true})).body;
+const b=(await request('/api/meetings',null,{fast:true})).body;
 assert.ok(a.id&&b.id);
-await Promise.all([until(a,s=>s.phase==='wave'),until(b,s=>s.phase==='wave')]);
+await until(a,s=>s.phase==='goodbyes');
 assert.equal((await request('/api/meetings/'+a.id,b)).status,404);
 assert.equal((await request('/api/meetings/'+a.id+'/action',a,{action:'unknown'})).status,400);
-for(let i=0;i<3;i++)assert.equal((await request('/api/meetings/'+a.id+'/action',a,{action:'wave'})).status,202);
-let finished=await until(a,s=>s.phase==='spotlight');
-assert.equal(finished.retryRecovered,true);
-assert.equal(finished.trace.filter(t=>t.message.includes('settled into')).length,1);
-assert.equal((await get(b)).phase,'wave','Other meeting must stay independent');
-await request('/api/meetings/'+a.id+'/action',a,{action:'decline'});
-await request('/api/meetings/'+a.id+'/action',a,{action:'decline'});
-finished=await until(a,s=>s.phase==='complete');
-assert.equal(finished.exitCount,1);assert.equal(finished.replies.length,11);
-assert.equal((await request('/api/meetings/'+a.id+'/action',a,{action:'wave'})).status,409);
-await request('/api/meetings/'+a.id+'/action',a,{action:'rate',rating:0});
-await request('/api/meetings/'+a.id+'/action',a,{action:'rate',rating:0});
-await until(a,s=>s.trace.some(t=>t.message.startsWith('Real vote recorded')));
-const timer=finished.trace.find(t=>t.message.startsWith('Exit attempt 1')).runId;
-let cancellation;
-for(let i=0;i<15;i++){
- const r=await fetch('http://127.0.0.1:8288/v1/runs/'+timer);cancellation=(await r.json()).data.status;
- if(cancellation==='Cancelled')break;await pause(300);
+for(const kind of ['echo','connection','crash','duplicate'])await act(a,'sabotage',{kind,tileId:'phone'});
+let finished=await until(a,s=>s.phase==='complete'&&s.endingReady);
+assert.equal(finished.exitCount,1);assert.equal(finished.replies.length,11);assert.equal(finished.duplicateRejected,true);assert.equal(finished.cancelled,true);
+assert.ok(finished.maxSpeaking<=3);
+const queueCutter=finished.priorityHistory?.find(p=>p.id==='overachiever'&&p.queuedOrdinary>0);
+assert.ok(queueCutter,'Priority must affect a genuinely queued speaking turn');
+const speechOrder=finished.speechHistory.map(s=>s.id);
+assert.ok(queueCutter.queuedIds.some(id=>speechOrder.indexOf(id)>speechOrder.indexOf('overachiever')),'Urgent copy must actually speak before a previously queued copy');
+for(const t of Object.values(finished.tileStates)){
+ assert.equal(t.waveCount,1,'A retry repeated '+t.id+' wave');
+ assert.deepEqual(t.history.map(x=>x.action),['unmute','wave','queued','bye','leave']);
 }
-assert.equal(cancellation,'Cancelled','Verify cancellation from scheduler, not UI');
+await until(a,s=>s.retryRecovered&&s.echo);
+const used=[...new Set(finished.trace.flatMap(t=>t.primitives))].sort((a,b)=>a-b);
+assert.deepEqual(used,Array.from({length:12},(_,i)=>i+1));
+await act(a,'download',{kind:'minutes'});
+await until(a,s=>s.scoring?.outcome===true);
+const noWave=await until(b,s=>s.phase==='alone');
+assert.equal(noWave.exitCount,0);assert.equal(noWave.replies.length,11);assert.equal(noWave.noWave,true);
+const timer=finished.trace.find(t=>t.message.startsWith('Exit attempt 1')).runId;
+const timerResponse=await fetch('http://127.0.0.1:8288/v1/runs/'+timer);
+assert.equal((await timerResponse.json()).data.status,'Cancelled');
 const oversized=await request('/api/meetings/'+a.id+'/action',a,{action:'wave',junk:'a'.repeat(10000)});
 assert.equal(oversized.status,413);
-await request('/api/meetings/'+b.id+'/action',b,{action:'escape'});
-await pause(1000);
-assert.equal((await get(b)).phase,'complete');
-assert.equal((await get(b)).forced,true);
-await mkdir('test-results',{recursive:true});
-const summary={ok:true,retryRecovered:finished.retryRecovered,replyCount:finished.replies.length,exitCount:finished.exitCount,cancellationStatus:cancellation,independentMeetings:true,unauthorizedRead:404,oversizedAction:413};
-await writeFile('test-results/api-check.json',JSON.stringify(summary,null,2));
+const ics=await fetch(base+'/api/meetings/'+a.id+'/artifact?kind=calendar',{headers:{'X-Meeting-Token':a.token}});
+const calendar=await ics.text();assert.ok(calendar.includes('RRULE:FREQ=WEEKLY;BYDAY=MO'));assert.match(calendar,/DTSTART:\d{8}T090000/);
+let normalSeconds;
+if(process.argv.includes('--normal')){
+ const normal=(await request('/api/meetings',null,{autoplay:true})).body;
+ const n=await until(normal,s=>s.phase==='complete'&&s.endingReady,200000);
+ normalSeconds=Math.round((n.finishedAt-n.createdAt)/1000);
+ assert.ok(normalSeconds>=105&&normalSeconds<145,'Normal run duration '+normalSeconds);
+}
+const summary={ok:true,primitives:used,copyCheckpoints:11,maxSpeaking:finished.maxSpeaking,priorityOvertake:true,realCancellation:true,retryRecovered:true,noWaveEnding:true,normalSeconds};
+await mkdir('test-results',{recursive:true});await writeFile('test-results/api-check.json',JSON.stringify(summary,null,2));
+await writeFile('test-results/workflow-state.json',JSON.stringify(await get(a),null,2));
 console.log(JSON.stringify(summary));

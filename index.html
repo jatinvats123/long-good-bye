@@ -7,6 +7,7 @@
 <title>The Long Goodbye — one last quick thing</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/src/features.css">
 </head>
 <body>
 <div id="app">
@@ -16,6 +17,8 @@
 </header>
 <main>
 <div class="page-heading"><span class="eyebrow"><i class="status-dot"></i><span id="meeting-status">MEETING IN PROGRESS. TECHNICALLY.</span></span><span class="meeting-id">ROOM / JUST-ONE-MORE-THING</span></div>
+<div id="human-counter" class="human-counter" aria-live="polite">Humans currently stuck in this meeting: … · Escaped today: …</div>
+<div class="call-layout">
 <section id="meeting" class="meeting-shell">
 <div class="meeting-top"><div><span class="live-dot"></span><strong>Quick team sync</strong><span class="meeting-time" id="meeting-time">57:03</span></div><div class="meeting-top-right"><span id="participant-count">1 participant</span><span class="lock" aria-label="Private meeting">⌑</span></div></div>
 <div class="stage" id="stage"></div>
@@ -25,6 +28,17 @@
 <div class="meeting-bottom-right"><button id="sound-toggle" class="icon-button" aria-label="Turn sound on" title="Turn sound on"></button><button id="info-toggle" class="icon-button" aria-label="Show meeting details" title="Show meeting details"></button></div></div>
 <div class="wave-progress" id="wave-progress"></div>
 </section>
+<aside class="live-panel" aria-label="Live workflow and sabotage">
+<div class="live-panel-head"><span class="eyebrow">UNDER THE HOOD · LIVE</span><strong id="live-primitive-count">0 / 12 fired</strong></div>
+<p class="live-panel-intro">Real runs. Very unnecessary goodbyes.</p>
+<div class="playback-controls"><button id="watch-mode">Watch it play itself</button><button id="fast-forward" disabled>Fast-forward »</button></div>
+<h2>Make it worse</h2><p class="panel-hint">A real event soundboard. No pretend failures.</p>
+<div class="sabotage-buttons"><button data-sabotage="connection" disabled>Bad connection <small>Throttle</small></button><button data-sabotage="echo" disabled>Echo <small>Debounce</small></button><button data-sabotage="crash" disabled>Crash a copy <small>Retry one step</small></button><button data-sabotage="duplicate" disabled>Join twice <small>Fail fast</small></button></div>
+<h2>Speaking queue <small>3 slots</small></h2><ol id="speaking-queue"><li class="empty-queue">The actual speaking queue appears here.</li></ol>
+<h2>Chat, eventually</h2><div id="chat-burst"><p>Waiting for the chat to catch up.</p></div>
+<div class="live-operation" id="live-operation">Try leaving. The real run will appear here.</div>
+</aside>
+</div>
 <div class="under-meeting"><span>Camera optional. Awkwardness guaranteed.</span><span id="connection"><i class="status-dot"></i>Connecting to meeting server</span></div>
 <div id="error" class="error-message" role="alert" hidden></div>
 </main>
@@ -34,7 +48,7 @@
 <div class="drawer-heading"><div><span class="eyebrow">THE UNNECESSARY ENGINEERING</span><h2 id="workflow-title">Behind the goodbye.</h2></div><button id="close-workflow" class="close-button" aria-label="Close details">×</button></div>
 <p class="drawer-description">One simple task. A real Inngest workflow. Completed operations appear below with their run IDs.</p>
 <div id="workflow-mode" class="mode-banner"></div>
-<label class="chaos-option"><input type="checkbox" id="chaos-toggle"> Simulate a Wi-Fi failure on the next call. Real scheduler retry, longer demo.</label>
+<p class="drawer-description">Every copy follows server-issued checkpoints. The soundboard lets you test actual retries and queue controls.</p>
 <div id="primitive-list"></div>
 <div class="trace-heading"><h3>What actually happened</h3><span id="trace-count">0 operations</span></div>
 <div id="trace-list"></div>

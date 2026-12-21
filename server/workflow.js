@@ -1,172 +1,390 @@
-import { Inngest, NonRetriableError, RetryAfterError, experiment } from 'inngest';
-import { scoreMiddleware } from 'inngest/experimental';
-import { PARTICIPANTS } from '../shared.js';
-import { read, change, log, transition } from './store.js';
+import { Inngest,NonRetriableError,RetryAfterError,experiment } from 'inngest';
+import { scoreMiddleware,createDefer } from 'inngest/experimental';
+import { setTimeout as delay } from 'node:timers/promises';
+import { PARTICIPANTS,TERMINAL } from '../shared.js';
+import { read,change,log,transition,tileAction,counterBatch } from './store.js';
+import { writeMinutes } from './notetaker.js';
 
-export const local=process.argv.includes('--dev') || process.env.INNGEST_DEV==='1';
-export const inngest=new Inngest({id:'the-long-goodbye', isDev:local, middleware:[scoreMiddleware()]});
-const key='event.data.meetingId', match='data.meetingId';
+export const local=process.argv.includes('--dev')||process.env.INNGEST_DEV==='1';
+export const inngest=new Inngest({id:'the-long-goodbye',isDev:local,checkpointing:{bufferedSteps:2,maxInterval:'1s'},middleware:[scoreMiddleware()]});
+const key='event.data.meetingId',match='data.meetingId';
+const copyKey="'copy:' + event.data.meetingId + ':' + event.data.tileId";
 const cancel=[{event:'goodbye/abandoned',match}];
-const event=(meetingId,name,extra={})=>({name:'goodbye/'+name,data:{meetingId,...extra}});
-const closed=s=>!s || ['complete','expired'].includes(s.phase);
-
-const secretary=inngest.createFunction({id:'meeting-secretary',triggers:{event:'goodbye/secretary'},retries:1},
- async({event,step,runId})=>{
-  await step.run('prepare-minutes',()=>change(event.data.meetingId,'secretary',s=>log(s,[3],'Secretary prepared the sign-off without restarting the meeting.',runId)));
-  return {dry:'Thanks for aligning on our alignment. Bye.',awkward:'No, you hang up first. No, really. You.'};
+const event=(id,name,data={})=>({name:'goodbye/'+name,data:{meetingId:id,...data}});
+const closed=s=>!s||TERMINAL.includes(s.phase);
+const seconds=(id,n,fast=1)=>read(id)?.controls.fast?fast:n;
+// A slow Cloud handoff should not lengthen every speaking turn as well.
+// Each actual speaking step still holds its scheduler slot for 3–5 seconds.
+const speakingSeconds=id=>seconds(id,Date.now()-(read(id)?.createdAt||Date.now())>=60000?3:5,3);
+const effect=(step,id,name,fn)=>step.run(name,()=>{change(id,name,fn);return true;});
+async function pace(step,id,name,n,fast=1){
+ // This read chooses the parameters of a durable wait. The wait itself is
+ // checkpointed by Inngest; reading speed does not create another job.
+ const duration=seconds(id,n,fast);
+ if(duration>0)await step.waitForEvent(name,{event:'goodbye/speed.changed',match,timeout:duration*1000});
+}
+async function openPhase(step,id,phase,extra={}){
+ const version=await step.run('phase-'+phase,()=>change(id,'phase-'+phase,s=>{if(transition(s,phase))Object.assign(s,extra);})?.phaseVersion);
+ await step.sendEvent('autoplay-'+phase,event(id,'auto.phase',{phase,version}));
+}
+async function waitInput(step,id,name,field,n,fast=3){
+ const count=Math.ceil(seconds(id,n,fast)/2);
+ for(let i=0;i<count;i++){
+  const saved=await step.run(name+'-read-'+i,()=>Boolean(field.split('.').reduce((o,k)=>o?.[k],read(id))));
+  if(saved)return true;
+  const received=await step.waitForEvent(name+'-'+i,{event:'goodbye/'+name,match,timeout:'2s'});
+  if(received)return true;
+ }
+ return Boolean(await step.run(name+'-last-read',()=>field.split('.').reduce((o,k)=>o?.[k],read(id))));
+}
+const input=inngest.createFunction({id:'record-player-input',triggers:{event:'goodbye/player.input'},retries:3},
+ async({event:e,step,runId})=>{
+ const id=e.data.meetingId,{action,kind,tileId,enabled}=e.data;
+ const s=read(id);
+ if(!s)return;
+ if(action==='download'){
+  if(s.phase!=='complete'||!['minutes','photo'].includes(kind))return;
+  await effect(step,id,'download-'+kind,x=>{x.downloads[kind]=Date.now();log(x,[12],'Player triggered the '+kind+' download.',runId,'you');});
+  await step.sendEvent('download-observed',event(id,'downloaded',{kind}));return;
+ }
+ if(action==='heartbeat'){
+  if(!closed(s)||s.phase==='alone')await step.sendEvent('presence-heartbeat',event(id,'counter',{kind:'heartbeat'}));return;
+ }
+ if(action==='fast'){
+  await effect(step,id,'fast-forward',x=>{x.controls.fast=true;log(x,[4],'Fast-forward requested. Durable waits can wake early.',runId,'you');});
+  await step.sendEvent('wake-durable-waits',event(id,'speed.changed'));return;
+ }
+ if(action==='autoplay'){
+  await effect(step,id,'autoplay-'+e.id,x=>{x.controls.autoplay=Boolean(enabled);log(x,[4],enabled?'Server autoplay enabled.':'Server autoplay paused.',runId,'you');});
+  await step.sendEvent('watch-current-scene',event(id,'auto.phase',{phase:s.phase,version:s.phaseVersion}));return;
+ }
+ if(action==='escape'){
+  await effect(step,id,'emergency-exit',x=>{if(!closed(x)){x.phase='complete';x.forced=true;x.finishedAt=Date.now();x.exitCount=1;x.endingReady=true;}});
+  await step.sendEvent('stop-the-meeting',[event(id,'abandoned'),event(id,'counter',{kind:'left'})]);return;
+ }
+ if(closed(s))return;
+ if(action==='wave'&&s.phase==='wave'){
+  await effect(step,id,'wave-input-'+e.id,x=>{x.waveAt??=Date.now();});
+  await step.sendEvent('raw-wave',event(id,'wave'));return;
+ }
+ if(action==='host'){
+  await effect(step,id,'host-ack',x=>{x.hostAck=true;log(x,[4],'Sam acknowledged your request to leave.',runId,'you');});
+  await step.sendEvent('host-acknowledged',event(id,'host.ack'));return;
+ }
+ if(action==='raise'&&s.phase==='countdown'){
+  await effect(step,id,'player-raised-hand',x=>{x.raisedAt=Date.now();});
+  await step.sendEvent('cancel-that-attempt',event(id,'hand.raised',{attemptId:s.exitAttempt}));return;
+ }
+ if(action==='decline'&&s.phase==='spotlight'){
+  await effect(step,id,'player-decline',x=>{x.declineAt=Date.now();});
+  await step.sendEvent('declined-the-floor',event(id,'floor.declined'));return;
+ }
+ if(action==='mute'&&s.phase==='mic-hunt'){
+  if(tileId!=='lunch'){
+   await effect(step,id,'wrong-mic-'+e.id,x=>{x.mic.hint='That copy is already quiet. Keep looking.';log(x,[8],'A quiet mic was checked. The lunch mic is still open.',runId,tileId);});return;
+  }
+  await effect(step,id,'muted-lunch',x=>{x.mic.muted=true;x.mic.leaking=false;x.mutedAt=Date.now();log(x,[8],'Lunch mic muted. Waiting for the room to stay quiet.',runId,'lunch');});
+  await step.sendEvent('start-quiet-period',event(id,'mic.activity'));return;
+ }
+ if(action==='sabotage'){
+  const requestId=e.id;
+  await effect(step,id,'sabotage-'+requestId,x=>{x.sabotage.push({kind,at:Date.now(),runId});});
+  if(kind==='connection')await step.sendEvent('bad-connection',[0,1,2,3].map(i=>event(id,'wifi.probe',{packet:requestId+'-'+i,tileId:'wifi'})));
+  if(kind==='echo')await step.sendEvent('three-echoes',[0,1,2].map(i=>event(id,'echo',{echoId:requestId+'-'+i,tileId:'echo'})));
+  if(kind==='crash')await step.sendEvent('crash-one-copy',event(id,'copy.crash',{requestId,tileId:tileId||'phone'}));
+  if(kind==='duplicate')await step.sendEvent('duplicate-device',event(id,'reply.queued',{tileId:'frozen',duplicate:true}));
+ }
 });
-
-const settleWave=inngest.createFunction({
- id:'settle-the-wave',triggers:{event:'goodbye/wave'},cancelOn:cancel,
- debounce:{key,period:'1s',timeout:'3s'}
-},async({event:e,step,runId})=>{
+const autoplay=inngest.createFunction({id:'watch-it-play-itself',triggers:{event:'goodbye/auto.phase'},cancelOn:cancel},
+ async({event:e,step})=>{
  const id=e.data.meetingId;
- const s=await step.run('one-goodbye-is-enough',()=>change(id,'wave-settled',s=>{
-  if(s.phase!=='wave')return;
-  log(s,[8],'The flurry of waves settled into one farewell.',runId);
- }));
- if(s?.phase==='wave') await step.sendEvent('tell-the-meeting',event(id,'wave.settled'));
+ if(!read(id)?.controls.autoplay)return;
+ await pace(step,id,'wait-before-auto-input',2,1);
+ const action=(()=>{
+  const s=read(id);if(!s?.controls.autoplay||s.phase!==e.data.phase||s.phaseVersion!==e.data.version)return null;
+  return ({host:'host',wave:'wave','mic-hunt':'mute',spotlight:'decline'})[s.phase]||null;
+ })();
+ if(action)await step.sendEvent('perform-auto-input',{id:id+'-auto-'+e.data.version,...event(id,'player.input',{action,tileId:'lunch',source:'autoplay'})});
 });
-
-const reply=inngest.createFunction({
- id:'one-copy-says-goodbye',triggers:{event:'goodbye/reply.queued'},cancelOn:cancel,
- concurrency:{limit:1,key},throttle:{limit:3,period:'1s',burst:1,key},
- priority:{run:'event.data.urgent == true ? 120 : 0'},retries:2
-},async({event:e,step,runId,attempt})=>{
- const {meetingId:id,tileId,duplicate}=e.data;
- const tile=PARTICIPANTS.find(x=>x.id===tileId);
+const settleWave=inngest.createFunction({id:'settle-the-wave',triggers:{event:'goodbye/wave'},cancelOn:cancel,debounce:{key,period:'1s',timeout:'3s'}},
+ async({event:e,step,runId})=>{
+ const id=e.data.meetingId;
+ await effect(step,id,'wave-settled',s=>{s.waveSettled=true;log(s,[8],'The flurry of waves settled into one farewell.',runId,'echo');});
+ await step.sendEvent('tell-the-meeting',event(id,'wave.settled'));
+});
+const quiet=inngest.createFunction({id:'wait-for-quiet',triggers:{event:'goodbye/mic.activity'},cancelOn:cancel,debounce:{key,period:'3s',timeout:'8s'}},
+ async({event:e,step,runId})=>{
+ const id=e.data.meetingId;
+ if(!read(id)?.mic.muted)return;
+ await effect(step,id,'quiet-period',s=>{s.mic.quiet=true;log(s,[8],'The room stayed quiet. Debounced mic activity accepted.',runId,'lunch');});
+ await step.sendEvent('quiet-confirmed',event(id,'quiet'));
+});
+const echo=inngest.createFunction({id:'debounce-the-echo',triggers:{event:'goodbye/echo'},cancelOn:cancel,debounce:{key,period:'2s',timeout:'5s'}},
+ async({event:e,step,runId})=>effect(step,e.data.meetingId,'echo-'+runId,s=>{
+ s.echo={at:Date.now(),line:'Bye… bye… bye.',runId};log(s,[8],'Three echo requests settled into this single reply.',runId,'echo');
+}));
+const wifi=inngest.createFunction({id:'hotel-wifi-throttle',triggers:{event:'goodbye/wifi.probe'},cancelOn:cancel,throttle:{limit:1,period:'4s',burst:1,key}},
+ async({event:e,step,runId})=>effect(step,e.data.meetingId,'packet-'+e.data.packet,s=>{
+ s.wifi={packet:e.data.packet,at:Date.now(),runId};log(s,[7],'Hotel Wi-Fi delivered a queued probe. Throttle controls starts.',runId,'wifi');
+}));
+const unmute=inngest.createFunction({id:'find-unmute-button',triggers:{event:'goodbye/unmute.find'},retries:1},
+ async({event:e,step,runId})=>{
+ const {tileId,index=0}=e.data,tile=PARTICIPANTS.find(t=>t.id===tileId);
+ await effect(step,e.data.meetingId,'unmute-found-'+tileId,s=>{
+  tileAction(s,tileId,'unmute',runId,{clipOffsetMs:index*200,frozen:tileId==='frozen',primitives:tile.primitives});
+  log(s,[1,3],'Found the unmute button. Unmute checkpoint saved for '+tileId+'.',runId,tileId);
+ });
+ return {button:'bottom-right',found:true};
+});
+const speaker=inngest.createFunction({
+ id:'one-copy-speaks',triggers:{event:'goodbye/speech.requested'},cancelOn:cancel,
+ // The speaking queue uses one meeting key so priority compares all copies.
+ // The reply and repair functions independently share each copy's one lane.
+ concurrency:{limit:3,key},
+ priority:{run:"event.data.tileId == 'boss' ? 240 : event.data.tileId == 'overachiever' ? 120 : 0"},retries:2
+},async({event:e,step,runId})=>{
+ const id=e.data.meetingId,{tileId}=e.data,tile=PARTICIPANTS.find(t=>t.id===tileId);
+ await step.run('speak-with-a-real-slot',async()=>{
+  const s=change(id,'speech-start-'+tileId,x=>{
+   if(closed(x))return;
+   if(tile.priority){
+    x.priorityEvidence={id:tileId,queuedOrdinary:x.speakingQueue.filter(t=>t.id!==tileId&&!t.priority).length,queuedIds:x.speakingQueue.filter(t=>t.id!==tileId).map(t=>t.id),activeBefore:[...x.activeSpeakers]};
+    x.priorityHistory??=[];x.priorityHistory.push(x.priorityEvidence);
+   }
+   x.speakingQueue=x.speakingQueue.filter(t=>t.id!==tileId);
+   x.activeSpeakers.push(tileId);x.activeSpeakers=[...new Set(x.activeSpeakers)];
+   x.maxSpeaking=Math.max(x.maxSpeaking,x.activeSpeakers.length);
+   x.speechHistory.push({id:tileId,at:Date.now(),runId});
+   tileAction(x,tileId,'bye',runId,{line:tile.line,speechEnd:Date.now()+speakingSeconds(id)*1000});
+   x.speaking={id:tileId,line:tile.line,at:Date.now()};
+   log(x,tile.priority?[6,10]:[6],tile.priority?'Priority '+tile.priority+': '+tile.name+' took the next available slot.':tile.name+' is speaking in one of three slots.',runId,tileId);
+  });
+  const started=s?.tileStates[tileId]?.actionAt||Date.now();
+  // The server-side speaking step occupies real concurrency capacity. Browser
+  // animation never decides when a speaker starts or finishes.
+  while(!closed(read(id))&&Date.now()-started<speakingSeconds(id)*1000)await delay(200);
+  change(id,'speech-end-'+tileId,x=>{x.activeSpeakers=x.activeSpeakers.filter(t=>t!==tileId);if(x.tileStates[tileId])x.tileStates[tileId].speechDone=true;});
+  await inngest.send({id:id+'-speech-done-'+tileId,...event(id,'speech.done',{tileId})});
+ });
+ return {saidGoodbye:true};
+});
+const reply=inngest.createFunction({id:'one-copy-says-goodbye',triggers:{event:'goodbye/reply.queued'},cancelOn:cancel,
+ concurrency:{limit:1,key:copyKey,scope:'env'},retries:3},
+ async({event:e,step,runId})=>{
+ const id=e.data.meetingId,{tileId,duplicate,index=0}=e.data,tile=PARTICIPANTS.find(t=>t.id===tileId);
  await step.run('check-device-identity',()=>{
-  if(duplicate || !tile){
-   change(id,'duplicate-rejected',s=>{s.duplicateRejected=true;log(s,[2],'A duplicate phone tried to join. Already here. Rejected permanently.',runId)});
+  if(duplicate||!tile){
+   change(id,'duplicate-rejected-'+e.id,s=>{s.duplicateRejected=true;log(s,[2],'Duplicate frozen device rejected permanently. Already here.',runId,'frozen');});
    throw new NonRetriableError('Duplicate device. One you per device, please.');
   }
  });
  if(closed(read(id)))return;
- await step.run('join-and-speak',async()=>{
-  if(tileId==='wifi' && attempt===0 && read(id)?.chaos) {
-   change(id,'wifi-retrying',s=>log(s,[1],'Hotel Wi-Fi dropped. Only that copy will retry. Scripted connection incident.',runId));
-   throw new RetryAfterError('Reconnecting the hotel Wi-Fi copy.','2s');
-  }
-  change(id,'joined-'+tileId,s=>{
-   if(closed(s))return;
-   if(!s.tiles.includes(tileId))s.tiles.push(tileId);
-   s.speaking={id:tileId,at:Date.now(),line:tile.line};
-   if(tileId==='wifi'&&s.chaos)s.retryRecovered=true;
-   log(s,tile.urgent?[6,7,10]:[6,7],tile.urgent?'“One quick thing” got the next available speaking slot.':tile.name+' took a speaking turn.',runId);
+ await step.invoke('find-the-unmute-button',{function:unmute,data:{meetingId:id,tileId,index}});
+ await effect(step,id,'copy-wave-'+tileId,s=>{tileAction(s,tileId,'wave',runId);log(s,[1],'Wave checkpoint saved. A retry will not repeat this wave.',runId,tileId);});
+ await pace(step,id,'before-speaking',2,1);
+ const ready=await step.run('queue-'+tileId,()=>change(id,'queue-'+tileId,s=>{
+  if(closed(s))return;
+  tileAction(s,tileId,'queued',runId);
+  s.readyCopies??=[];s.readyCopies.push(tileId);
+  if(!tile.urgent)s.speakingQueue.push({id:tileId,name:tile.name,priority:tile.priority,queuedAt:Date.now()});
+  s.speakingQueue.sort((a,b)=>b.priority-a.priority||a.queuedAt-b.queuedAt);
+  log(s,[6],'Speaking request checkpointed'+(tile.urgent?'. This copy will arrive fashionably late.':'.'),runId,tileId);
+ })?.readyCopies?.length===11);
+ if(ready)await step.sendEvent('release-the-speaking-queue',{id:id+'-dispatch',...event(id,'speaking.dispatch')});
+ let speechDone=false;
+ for(let i=0;i<9;i++){
+  if(await step.run('read-speaking-result-'+i,()=>Boolean(read(id)?.tileStates[tileId]?.speechDone))){speechDone=true;break;}
+  const done=await step.waitForEvent('wait-for-speaking-slot-'+i,{
+   event:'goodbye/speech.done',timeout:'10s',
+   if:'event.data.meetingId == async.data.meetingId && event.data.tileId == async.data.tileId'
   });
-  // This step occupies a real speaking slot, leaving a backlog for priority.
-  await new Promise(r=>setTimeout(r,620));
- });
+  if(done){speechDone=true;break;}
+ }
+ if(!speechDone)throw new RetryAfterError('The speaking queue is still finishing.','2s');
+ await effect(step,id,'copy-leave-'+tileId,s=>{tileAction(s,tileId,'leave',runId);log(s,[1],'Leave checkpoint saved.',runId,tileId);});
  await step.sendEvent('acknowledge-the-goodbye',{id:id+'-ack-'+tileId,...event(id,'reply.ack',{tileId})});
 });
-
-const attendance=inngest.createFunction({
- id:'batch-the-attendance',triggers:{event:'goodbye/reply.ack'},
- batchEvents:{maxSize:4,timeout:'2s',key}
-},async({events,step,runId})=>{
+const dispatch=inngest.createFunction({id:'release-the-speaking-queue',triggers:{event:'goodbye/speaking.dispatch'},cancelOn:cancel},
+ async({event:e,step,runId})=>{
+ const id=e.data.meetingId;
+ // Release a real burst so priority has queued work to order even when
+ // individual copy callbacks arrive slowly over a Cloud connection.
+ await step.run('dispatch-and-observe-a-busy-queue',async()=>{
+  // Keep this short server-side coordination in one retriable step. Stable
+  // event IDs make re-sends safe. We observe an actual executing speaker
+  // before admitting the urgent request; no browser clock orders the jobs.
+  await inngest.send(PARTICIPANTS.filter(p=>!p.urgent).map(p=>({id:id+'-speech-'+p.id,...event(id,'speech.requested',{tileId:p.id,priority:p.priority})})));
+  const started=Date.now();
+  while(!closed(read(id))&&!read(id).activeSpeakers.length&&Date.now()-started<12000)await delay(100);
+  if(closed(read(id)))return;
+  const urgent=PARTICIPANTS.find(p=>p.urgent);
+  change(id,'urgent-copy-joins-queue',s=>{
+   s.speakingQueue.push({id:urgent.id,name:urgent.name,priority:urgent.priority,queuedAt:Date.now()});
+   s.speakingQueue.sort((a,b)=>b.priority-a.priority||a.queuedAt-b.queuedAt);
+   log(s,[10],'I know we’re over time, but… An urgent copy joined the existing queue. Current speakers keep their slots.',runId,urgent.id);
+  });
+  await inngest.send({id:id+'-speech-'+urgent.id,...event(id,'speech.requested',{tileId:urgent.id,priority:urgent.priority})});
+ });
+});
+const crash=inngest.createFunction({id:'repair-a-crashed-copy',triggers:{event:'goodbye/copy.crash'},cancelOn:cancel,
+ concurrency:{limit:1,key:copyKey,scope:'env'},retries:3},
+ async({event:e,step,runId})=>{
+ const id=e.data.meetingId,{tileId,requestId}=e.data;
+ await step.run('checkpoint-before-crash',()=>({waveCount:read(id)?.tileStates[tileId]?.waveCount||0}));
+ await step.run('crash-and-retry-one-step',()=>{
+  let fail=false;
+  change(id,'crash-once-'+requestId,s=>{
+   fail=true;s.crashed??={};s.crashed[tileId]={requestId,runId};
+   log(s,[1],'Copy crashed. Retrying only this step; the wave checkpoint is safe.',runId,tileId);
+  });
+  if(fail)throw new RetryAfterError('Scripted copy crash. Wave remains checkpointed.','1s');
+  change(id,'repair-'+requestId,s=>{
+   if(s.crashed?.[tileId]?.requestId===requestId)delete s.crashed[tileId];
+   s.retryRecovered=true;log(s,[1],'Copy recovered without replaying its wave.',runId,tileId);
+  });
+ });
+});
+const attendance=inngest.createFunction({id:'batch-the-attendance',triggers:{event:'goodbye/reply.ack'},batchEvents:{maxSize:4,timeout:'2s',key}},
+ async({events,step,runId})=>{
  const id=events[0].data.meetingId;
- const s=await step.run('write-one-attendance-batch',()=>change(id,'batch-'+runId,s=>{
-  const newIds=events.map(e=>e.data.tileId).filter(x=>!s.replies.includes(x));
-  s.replies=[...new Set([...s.replies,...newIds])];
-  s.batchSizes.push(newIds.length);
-  log(s,[11],newIds.length+' replies written together. Attendance '+s.replies.length+'/11.',runId);
+ const s=await step.run('write-one-attendance-batch',()=>change(id,'batch-'+runId,x=>{
+  const ids=events.map(e=>e.data.tileId).filter(t=>!x.replies.includes(t));x.replies=[...new Set([...x.replies,...ids])];
+  x.batchSizes.push(ids.length);log(x,[11],ids.length+' acknowledgements batched. Attendance '+x.replies.length+'/11.',runId,'last');
  }));
  if(s?.replies.length===11)await step.sendEvent('everyone-has-said-bye',{id:id+'-all-replied',...event(id,'all-replied')});
 });
-
-const exitTimer=inngest.createFunction({
- id:'schedule-an-exit',triggers:{event:'goodbye/exit.requested'},
- cancelOn:[...cancel,{event:'goodbye/hand.raised',match:'data.attemptId'}]
-},async({event:e,step,runId})=>{
- const {meetingId:id,attemptId,final}=e.data;
- await step.run('arm-this-exit',()=>change(id,'armed-'+attemptId,s=>{
-  if(closed(s))return;
-  s.exitAttempt=attemptId;s.exitDeadline=Date.now()+(final?1800:5500);
+const chat=inngest.createFunction({id:'batch-the-chat',triggers:{event:'goodbye/chat'},batchEvents:{maxSize:4,timeout:'2s',key}},
+ async({events,step,runId})=>effect(step,events[0].data.meetingId,'chat-'+runId,s=>{
+ const messages=events.map(e=>({text:e.data.text,at:Date.now(),runId}));
+ s.chat.push(...messages);s.chat=s.chat.slice(-16);log(s,[11],messages.length+' chat messages saved together.',runId,'last');
+}));
+const liveCounters=inngest.createFunction({id:'batch-human-counter',triggers:{event:'goodbye/counter'},batchEvents:{maxSize:5,timeout:'3s'}},
+ async({events,step,runId})=>{
+ await step.run('write-counter-batch',()=>counterBatch(events,runId));
+ for(const id of new Set(events.map(e=>e.data.meetingId)))await effect(step,id,'counter-'+runId+'-'+id,s=>log(s,[11],'Public presence counters updated in an event batch.',runId,'last'));
+});
+const exitTimer=inngest.createFunction({id:'schedule-an-exit',triggers:{event:'goodbye/exit.requested'},
+ cancelOn:[...cancel,{event:'goodbye/hand.raised',match:'data.attemptId'}]},
+ async({event:e,step,runId})=>{
+ const id=e.data.meetingId,{attemptId,final}=e.data;
+ await effect(step,id,'armed-'+attemptId,s=>{
+  if(closed(s))return;s.exitAttempt=attemptId;s.exitDeadline=Date.now()+seconds(id,final?4:12,final?2:7)*1000;
   if(!final)transition(s,'countdown');
-  log(s,[5],'Exit attempt '+(final?'2':'1')+' is sleeping. A hand raise can cancel this attempt.',runId);
- }));
+  log(s,[5],'Exit attempt '+(final?'2':'1')+' armed with a real durable wait.',runId,'you');
+ });
  await step.sendEvent('exit-is-armed',event(id,'exit.armed',{attemptId}));
- await step.sleep('awkward-exit-countdown',final?'2s':'6s');
+ if(final)await pace(step,id,'final-exit-delay',4,2);
+ else await step.sleep('cancellable-exit-countdown',seconds(id,12,7)*1000);
  if(!final)return {missedInterruption:true};
- await step.run('leave-exactly-once',()=>change(id,'final-exit',s=>{
-  if(closed(s))return;
-  s.phase='complete';s.finishedAt=Date.now();s.exitCount=1;
-  log(s,[1,5],'You left. One final exit was committed.',runId);
- }));
- await step.sendEvent('confirm-the-exit',event(id,'left'));
+ await effect(step,id,'final-exit',s=>{
+  if(closed(s))return;s.phase='complete';s.finishedAt=Date.now();s.exitCount=1;s.captureCues.push({id:'free',caption:'Me finally free'});
+  log(s,[1,5],'You left. One final exit was committed.',runId,'you');
+ });
+ await step.sendEvent('confirm-the-exit',[event(id,'left'),event(id,'counter',{kind:'escaped'})]);
  return {left:true};
 });
-
-const meeting=inngest.createFunction({
- id:'leave-one-meeting',triggers:{event:'goodbye/started'},cancelOn:cancel,retries:2
-},async({event:e,step,group,runId})=>{
+const secretary=inngest.createFunction({id:'meeting-secretary',triggers:{event:'goodbye/secretary'},retries:1},
+ async({event:e,step,runId})=>{
+ const notes=await step.run('write-the-minutes',()=>writeMinutes(e.data.style,e.data.facts));
+ await effect(step,e.data.meetingId,'secretary',s=>log(s,[3,12],notes.source==='ai'?'AI notetaker wrote '+e.data.style+' minutes.':'Scripted notetaker fallback used. Configure GEMINI_API_KEY or OPENAI_API_KEY for AI minutes.',runId,'you'));
+ return notes;
+});
+const downloadScorer=createDefer(inngest,{id:'score-real-download',retries:3},async({event:e,step,parents,runId})=>{
  const id=e.data.meetingId;
- await step.run('reserve-eleven-copies',()=>change(id,'roster',s=>log(s,[1],'Meeting roster checkpointed. Eleven copies, even after retry.',runId)));
- const copy=await step.invoke('ask-the-meeting-secretary',{function:secretary,data:{meetingId:id}});
- const choice=await group.experiment('the-last-goodbye',{
-  variants:{dry:()=>step.run('dry-signoff',()=>copy.dry),awkward:()=>step.run('awkward-signoff',()=>copy.awkward)},
-  select:experiment.weighted({dry:50,awkward:50})
+ let outcome=await step.run('check-early-download',()=>Object.keys(read(id)?.downloads||{}).length>0);
+ if(!outcome){
+  const signal=await step.waitForEvent('wait-for-a-real-download',{event:'goodbye/downloaded',match,timeout:'15m'});
+  outcome=Boolean(signal)||await step.run('reconcile-fast-download',()=>Object.keys(read(id)?.downloads||{}).length>0);
+ }
+ const parent=parents[0];
+ if(!local)await step.run('score-original-experiment',()=>inngest.score.experiment({
+  name:'downloaded-minutes-or-photo',value:outcome,experiment:parent.experiment,runId:parent.runId
+ }));
+ await effect(step,id,'download-scored',s=>{
+  s.scoring={outcome,parentRunId:parent.runId,variant:parent.experiment?.variant,runId,cloud:!local};
+  log(s,[12],(local?'Local outcome measured. Cloud score requires Cloud execution.':'Cloud experiment score submitted.')+' Download='+outcome,runId,'you');
  });
- await step.run('open-the-farewell',()=>change(id,'open',s=>{
-  if(!transition(s,'wave'))return;
-  s.caption=choice.result;s.experiment={variant:choice.variant,ref:choice.experimentRef,runId};
-  log(s,[4,12],'Waiting for your wave. Sign-off experiment assigned '+choice.variant+'.',runId);
- }));
- const wave=await step.waitForEvent('wait-for-one-wave',{event:'goodbye/wave.settled',match,timeout:'3m'});
- if(!wave && !read(id)?.waveAt)return expire(step,id,'wave');
- await step.run('begin-the-goodbyes',()=>change(id,'goodbyes',s=>{
-  if(!transition(s,'goodbyes'))return;
-  log(s,[4,9],'Your goodbye launched eleven independent replies.',runId);
- }));
- await step.sendEvent('invite-every-version',[
-  ...PARTICIPANTS.map(p=>({id:id+'-reply-'+p.id,...event(id,'reply.queued',{tileId:p.id,urgent:Boolean(p.urgent)})})),
-  {id:id+'-duplicate-phone',...event(id,'reply.queued',{tileId:'phone',duplicate:true,urgent:false})}
- ]);
- const replies=await step.waitForEvent('wait-for-all-the-byes',{event:'goodbye/all-replied',match,timeout:'90s'});
- if(!replies && read(id)?.replies.length!==11)return expire(step,id,'replies');
- // Register the wait while dispatching the child so an early arming event is observed.
+});
+const host=inngest.createFunction({id:'host-acknowledges-exit',triggers:{event:'goodbye/host.requested'},cancelOn:cancel},
+ async({event:e,step})=>{
+ await pace(step,e.data.meetingId,'host-looks-up',4,1);
+ await step.sendEvent('host-responds',event(e.data.meetingId,'player.input',{action:'host',source:'host'}));
+});
+const meeting=inngest.createFunction({id:'leave-one-meeting',triggers:{event:'goodbye/started'},cancelOn:cancel,retries:2},
+ async({event:e,step,group,defer,runId})=>{
+ const id=e.data.meetingId;
+ await effect(step,id,'roster',s=>{log(s,[1],'Eleven-copy roster checkpointed.',runId,'you');s.captureCues.push({id:'trying',caption:'Me trying to leave'});});
+ await step.sendEvent('count-this-visitor',event(id,'counter',{kind:'joined'}));
+ await openPhase(step,id,'host');
+ await step.sendEvent('request-host-ack',event(id,'host.requested'));
+ await waitInput(step,id,'host.ack','hostAck',8,3);
+ await openPhase(step,id,'wave');
+ const waved=await waitInput(step,id,'wave.settled','waveSettled',18,6);
+ await effect(step,id,'goodbye-roster',s=>{
+  if(transition(s,'goodbyes')){s.noWave=!waved;s.captureCues.push({id:'still',caption:'Me still trying to leave'});log(s,[4,9],waved?'One wave launched eleven independent goodbye runs.':'waitForEvent timed out. The copies will leave without you.',runId,'enthusiast');}
+ });
+ // The boss request goes first; the scheduler decides actual execution order.
+ await step.sendEvent('fan-out-the-goodbyes',PARTICIPANTS.map((p,i)=>({id:id+'-reply-'+p.id,...event(id,'reply.queued',{tileId:p.id,index:i,priority:p.priority})})));
+ await step.sendEvent('test-the-frozen-device',event(id,'reply.queued',{tileId:'frozen',duplicate:true}));
+ await step.sendEvent('open-hotel-wifi',[0,1,2].map(i=>event(id,'wifi.probe',{tileId:'wifi',packet:'initial-'+i})));
+ await step.sendEvent('chat-burst',[
+  'Thanks everyone!','Great sync.','Dropping for another call.','Can someone send the minutes?'
+ ].map(text=>event(id,'chat',{text})));
+ const all=await step.waitForEvent('wait-for-all-the-byes',{event:'goodbye/all-replied',match,timeout:'180s'});
+ if(!all&&read(id)?.replies.length!==11)return expire(step,id,'replies');
+ if(!waved){
+  await effect(step,id,'everyone-left',s=>{s.phase='alone';s.finishedAt=Date.now();s.endingReady=true;log(s,[4],"Everyone left. You're the last one here. Again.",runId,'you');});
+  return {alone:true};
+ }
+ await openPhase(step,id,'mic-hunt',{mic:{culprit:'lunch',leaking:true,muted:false,quiet:false}});
+ const muted=await waitInput(step,id,'mic.activity','mutedAt',20,6);
+ if(!muted)await step.sendEvent('host-mutes-lunch',event(id,'player.input',{action:'mute',tileId:'lunch',source:'host-timeout'}));
+ await waitInput(step,id,'quiet','mic.quiet',6,6);
+ await pace(step,id,'wait-for-delayed-bye',2,1);
+ await effect(step,id,'delayed-bye',s=>{s.mic.tail={line:'…bye',at:Date.now(),runId};log(s,[8],'Silence. Then one delayed “…bye”.',runId,'lunch');});
+ await openPhase(step,id,'wrap');
+ const remaining=await step.run('two-minute-pacing',()=>Math.max(1,(read(id).createdAt+100000-Date.now())/1000));
+ await pace(step,id,'give-you-your-time-back',remaining,1);
  const attemptId=id+'-exit-1';
  await Promise.all([
   step.waitForEvent('first-exit-ready',{event:'goodbye/exit.armed',match,timeout:'10s'}),
   step.sendEvent('try-to-leave',event(id,'exit.requested',{attemptId,final:false}))
  ]);
- await step.sleep('one-last-second-of-false-hope','2s');
- await step.sendEvent('mistake-the-wave-for-a-hand',event(id,'hand.raised',{attemptId}));
- await step.run('give-you-the-floor',()=>change(id,'spotlight',s=>{
-  if(!transition(s,'spotlight'))return;
-  s.cancelled=true;
-  log(s,[5],'Raised hand sent cancellation for exit attempt 1. The main meeting survives.',runId);
- }));
- // Persisted input reconciles a fast click that arrives before its wait is
- // registered. Short durable waits bound that recovery to two seconds.
- let declined=false;
- for(let i=0;i<90;i++){
-  const saved=await step.run('read-floor-response-'+i,()=>Boolean(read(id)?.declineAt));
-  if(saved){declined=true;break;}
-  const response=await step.waitForEvent('nothing-to-add-'+i,{event:'goodbye/floor.declined',match,timeout:'2s'});
-  if(response){declined=true;break;}
- }
- if(!declined)return expire(step,id,'floor');
- await step.run('the-second-goodbye',()=>change(id,'finally',s=>{if(transition(s,'leaving'))log(s,[4],'You declined the floor. Everyone has enough alignment now.',runId)}));
+ const hand=await waitInput(step,id,'hand.raised','raisedAt',2,2);
+ if(!hand)await step.sendEvent('mistake-the-wave-for-a-hand',event(id,'hand.raised',{attemptId}));
+ await effect(step,id,'spotlight-proof',s=>{
+  s.cancelled=true;s.captureCues.push({id:'floor',caption:'Me realizing I have the floor'});
+  log(s,[5],'Raised-hand event cancelled only exit attempt 1.',runId,'you');
+ });
+ await openPhase(step,id,'spotlight');
+ const declined=await waitInput(step,id,'floor.declined','declineAt',15,6);
+ if(!declined)await step.sendEvent('host-wraps-up',event(id,'player.input',{action:'decline',source:'host-timeout'}));
+ await openPhase(step,id,'leaving');
  await step.sendEvent('leave-for-real',event(id,'exit.requested',{attemptId:id+'-exit-2',final:true}));
- const left=await step.waitForEvent('wait-for-the-door',{event:'goodbye/left',match,timeout:'20s'});
- if(!left && read(id)?.phase!=='complete')return expire(step,id,'exit');
+ await step.waitForEvent('wait-for-the-door',{event:'goodbye/left',match,timeout:'20s'});
+ if(read(id)?.phase!=='complete')return expire(step,id,'exit');
+ const facts=await step.run('minutes-facts',()=>{const s=read(id);return {seconds:Math.round((s.finishedAt-s.createdAt)/1000),copies:11,successfulExits:s.exitCount,interruptions:1};});
+ const choice=await group.experiment('notetaker-writing-style',{
+  variants:{
+   Corporate:()=>step.invoke('corporate-minutes',{function:secretary,data:{meetingId:id,style:'Corporate',facts}}),
+   'Brutally Honest':()=>step.invoke('honest-minutes',{function:secretary,data:{meetingId:id,style:'Brutally Honest',facts}})
+  },select:experiment.weighted({Corporate:50,'Brutally Honest':50})
+ });
+ await effect(step,id,'issue-minutes',s=>{
+  s.notes=choice.result;s.caption='This meeting could have been an event.';
+  s.experiment={variant:choice.variant,ref:choice.experimentRef,runId};
+  log(s,[12],'Notetaker experiment selected '+choice.variant+'. A real download will score this run.',runId,'you');
+ });
+ defer('score-artifact-download',{function:downloadScorer,data:{meetingId:id},experiment:choice.experimentRef});
+ await pace(step,id,'phone-cameo-delay',3,1);
+ await effect(step,id,'phone-cameo',s=>{
+  s.cameo={name:'You — joined from phone',line:'Sorry, what did I miss?',runId,at:Date.now()};
+  s.endingReady=true;log(s,[1],'Phone cameo appeared after the successful exit. The meeting stays ended.',runId,'phone');
+ });
  return {event:'meeting/left',meetingId:id};
 });
 async function expire(step,id,stage){
- return step.run('expire-'+stage,()=>change(id,'expired-'+stage,s=>{
-  if(closed(s))return;s.phase='expired';
-  log(s,[],'The meeting timed out. Start a new call to try again.');
- }));
+ await effect(step,id,'expired-'+stage,s=>{if(!closed(s)){s.phase='expired';s.endingReady=true;log(s,[],'Meeting timed out at '+stage+'.');}});
+ await step.sendEvent('remove-expired-presence',event(id,'counter',{kind:'left'}));
 }
-const rate=inngest.createFunction({id:'rate-the-last-goodbye',triggers:{event:'goodbye/rated'},retries:2},async({event:e,step,runId})=>{
- const id=e.data.meetingId;
- const receipt=await step.run('load-original-experiment',()=>read(id)?.experiment);
- if(!receipt)return;
- if(!local) await step.run('score-original-run',()=>inngest.score.experiment({name:'would-put-on-air',value:e.data.rating,experiment:receipt.ref,runId:receipt.runId}));
- await step.run('keep-the-real-vote',()=>change(id,'vote-recorded',s=>{
-  s.rating=e.data.rating;
-  log(s,[12],'Real vote recorded for '+receipt.variant+(local?' locally. Cloud scoring requires a Cloud run.':' in Inngest Cloud.'),runId);
- }));
-});
-export const functions=[meeting,secretary,settleWave,reply,attendance,exitTimer,rate];
+export const functions=[meeting,host,input,autoplay,settleWave,quiet,echo,wifi,unmute,speaker,reply,dispatch,crash,attendance,chat,liveCounters,exitTimer,secretary,downloadScorer];
