@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f3ed">
+<meta name="description" content="One meeting. Twelve versions of you. Just try to say goodbye. A ridiculously overengineered video call.">
+<title>The Long Goodbye — one last quick thing</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<div id="app">
+<header class="site-header">
+<a class="brand" href="/" aria-label="The Long Goodbye home"><span class="brand-icon">g<span>↗</span></span>the long goodbye<span class="brand-period">.</span></a>
+<div class="header-right"><span class="edition">A VERY QUICK SYNC</span><button class="text-button" id="open-workflow">Behind the goodbye <span>↗</span></button></div>
+</header>
+<main>
+<div class="page-heading"><span class="eyebrow"><i class="status-dot"></i><span id="meeting-status">MEETING IN PROGRESS. TECHNICALLY.</span></span><span class="meeting-id">ROOM / JUST-ONE-MORE-THING</span></div>
+<section id="meeting" class="meeting-shell">
+<div class="meeting-top"><div><span class="live-dot"></span><strong>Quick team sync</strong><span class="meeting-time" id="meeting-time">57:03</span></div><div class="meeting-top-right"><span id="participant-count">1 participant</span><span class="lock" aria-label="Private meeting">⌑</span></div></div>
+<div class="stage" id="stage"></div>
+<div id="caption" class="caption" role="status" aria-live="polite"></div>
+<div class="meeting-bottom"><div class="meeting-bottom-left"><span class="privacy-dot"></span><span id="mode-label">STAND-IN MODE · STILL PORTRAIT</span></div>
+<div id="controls" class="call-controls"></div>
+<div class="meeting-bottom-right"><button id="sound-toggle" class="icon-button" aria-label="Turn sound on" title="Turn sound on"></button><button id="info-toggle" class="icon-button" aria-label="Show meeting details" title="Show meeting details"></button></div></div>
+<div class="wave-progress" id="wave-progress"></div>
+</section>
+<div class="under-meeting"><span>Camera optional. Awkwardness guaranteed.</span><span id="connection"><i class="status-dot"></i>Connecting to meeting server</span></div>
+<div id="error" class="error-message" role="alert" hidden></div>
+</main>
+<footer class="site-footer"><span>MADE FOR THE MEETING THAT COULD HAVE BEEN AN EMAIL.</span><a href="https://github.com/jatinvats123/long-good-bye" target="_blank" rel="noopener">A tiny task. Twelve moving parts. ↗</a></footer>
+</div>
+<dialog id="workflow-dialog" aria-labelledby="workflow-title">
+<div class="drawer-heading"><div><span class="eyebrow">THE UNNECESSARY ENGINEERING</span><h2 id="workflow-title">Behind the goodbye.</h2></div><button id="close-workflow" class="close-button" aria-label="Close details">×</button></div>
+<p class="drawer-description">One simple task. A real Inngest workflow. Completed operations appear below with their run IDs.</p>
+<div id="workflow-mode" class="mode-banner"></div>
+<label class="chaos-option"><input type="checkbox" id="chaos-toggle"> Simulate a Wi-Fi failure on the next call. Real scheduler retry, longer demo.</label>
+<div id="primitive-list"></div>
+<div class="trace-heading"><h3>What actually happened</h3><span id="trace-count">0 operations</span></div>
+<div id="trace-list"></div>
+<div class="drawer-links"><a href="https://github.com/jatinvats123/long-good-bye" target="_blank" rel="noopener">View source ↗</a><a href="http://localhost:8288" id="dev-console" target="_blank" rel="noopener">Local Inngest console ↗</a></div>
+</dialog>
+<video id="camera-source" muted autoplay playsinline hidden></video>
+<script type="module" src="/src/app.js"></script>
+</body></html>

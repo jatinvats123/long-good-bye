@@ -1,0 +1,31 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined);
+const browser=await chromium.launch({...(channel?{channel}:{}),headless:true,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
+const context=await browser.newContext({permissions:['camera'],viewport:{width:1280,height:900}});
+const page=await context.newPage();
+const errors=[];const posts=[];
+page.on('pageerror',e=>errors.push(e.message));
+page.on('request',r=>{if(r.method()==='POST')posts.push({url:r.url(),bytes:(r.postData()||'').length});});
+try{
+ await page.goto('http://127.0.0.1:3001',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Use my camera'}).click();
+ await page.waitForFunction(()=>document.querySelector('#mode-label').textContent.startsWith('CAMERA ON'),{},{timeout:25000});
+ await page.waitForFunction(()=>!document.querySelector('#camera-toggle').disabled,{},{timeout:25000});
+ const status=await page.locator('#error').textContent();
+ assert.ok(status.includes('Camera ready.'),'The local hand model must initialize. Got '+status);
+ const video=await page.locator('#camera-source').evaluate(v=>({width:v.videoWidth,tracks:v.srcObject?.getTracks().length}));
+ assert.ok(video.width>0);assert.equal(video.tracks,1);
+ await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/08-camera.png',fullPage:true});
+ await page.getByRole('button',{name:'Camera on',exact:true}).click();
+ assert.equal(await page.locator('#camera-source').evaluate(v=>v.srcObject),null);
+ assert.deepEqual(posts,[],'Enabling the camera must not upload video');
+ assert.deepEqual(errors,[]);
+ await page.addInitScript(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError');};});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Use my camera'}).click();
+ await page.getByText('Camera declined. The stand-in is happy to cover.').waitFor();
+ assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('camera-active')),false);
+ console.log(JSON.stringify({ok:true,localModelInitialized:true,syntheticCamera:true,cameraReleased:true,videoUploads:posts.length,denialFallback:true,errors}));
+}finally{await browser.close();}
