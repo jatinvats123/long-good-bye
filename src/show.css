@@ -39,6 +39,7 @@ body:not(.is-ready) .is-flat .buzzer{scale:.76}
 .meeting-id{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--butter)}
 .clock{font-weight:700;font-size:19px;line-height:1;font-variant-numeric:tabular-nums;color:var(--gold);background:#120402;border:2px solid #6b2710;border-radius:8px;padding:5px 9px 4px}
 .on-air{font-weight:700;font-size:15px;line-height:1;white-space:nowrap;padding:8px 13px 7px;border-radius:8px;background:var(--red);color:#fff8e8;box-shadow:inset 0 0 0 2px #ff8f6a66}
+.on-air i{font-style:normal}.on-air::first-letter{text-transform:uppercase}
 .on-air[data-state=off]{background:#4a2114;color:#e8c9a4;box-shadow:inset 0 0 0 2px #7a3a1c}
 .on-air[data-state=stop]{background:var(--gold);color:var(--ink);box-shadow:none}
 .connection{font-size:14px;color:var(--butter);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.connection.is-live{display:none}
@@ -200,6 +201,7 @@ body:not([data-phase=lobby],[data-phase=alone],[data-phase=expired]) .call .meet
 .notice-card h2{font:400 34px/1.12 Shrikhand,serif;color:var(--wine);margin-bottom:9px}
 
 .toast{position:fixed;z-index:4;left:50%;top:calc(var(--strip) + 16px);translate:-50% 0;max-width:min(560px,calc(100vw - 32px));background:var(--red);color:#fff8e8;font-weight:600;line-height:1.35;border-radius:var(--round);padding:12px 20px 13px;box-shadow:0 4px 0 var(--wine),0 14px 34px #1a050299;animation:drop .3s var(--ease)}
+.turn{display:none}
 .toast.notice{background:var(--cream);color:var(--ink);box-shadow:0 4px 0 var(--amber),0 14px 34px #1a050280}
 
 /* ---------- dialogs ---------- */
@@ -287,7 +289,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  #open-workflow{width:38px;padding:0;justify-content:center;font-size:17px}#open-workflow span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  [data-layout=front] .desk{grid-template:"say" auto "buzz" auto "keys" 1fr/1fr;justify-items:center;padding:15px 18px 12px;text-align:center;align-items:start}
  [data-layout=front] .caption{font-size:19px}.human-counter{font-size:14.5px;margin-top:3px}
- [data-layout=front] .buzzer{width:206px;margin:2px 0 4px}.buzzer-slot{min-height:auto}
+ [data-layout=front] .buzzer{width:206px;margin:2px 0 4px}[data-phase=lobby] .buzzer{width:196px}.buzzer-slot{min-height:auto}
  [data-layout=front] .keys{justify-self:center;justify-content:center;gap:10px;max-width:none}[data-layout=front] .key{min-height:44px}
  [data-layout=front] :is(.key-links,.fine){justify-content:center;text-align:center;font-size:15px}[data-layout=front] .fine{font-size:14px}
  [data-layout=front] .key-links{gap:2px 14px}[data-layout=front] :is(.key-links button,.key-links a){font-size:14.5px}
@@ -295,11 +297,15 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  [data-phase=lobby]{--desk:352px}#view{top:calc(var(--top) + 24px)!important}[data-layout=front] #view{bottom:var(--desk)}:is([data-phase=lobby],[data-phase=host]) #mode-label{display:none}
  [data-layout=beside]{--desk:min(46dvh,356px)}[data-phase=host],[data-phase=boot],[data-phase=alone],[data-phase=expired]{--desk:272px}
  [data-layout=beside] #view{inset:var(--top) 0 var(--desk) 0}
- [data-layout=beside]:is([data-phase=goodbyes],[data-phase=mic-hunt],[data-phase=wrap]){--desk:min(38dvh,310px)}
- [data-phase=spotlight][data-layout=beside]{--desk:min(50dvh,396px)}
+ /* The televisions are as wide as the phone. The height they leave free goes to the desk. */
+ [data-layout=beside]:is([data-phase=goodbyes],[data-phase=mic-hunt],[data-phase=wrap]){--desk:clamp(240px,max(38dvh,min(303px,100dvh - var(--top) - 62.8vw - 22px)),310px)}
+ [data-phase=spotlight][data-layout=beside]{--desk:clamp(270px,max(50dvh,min(350px,100dvh - var(--top) - 190px)),396px)}
  [data-layout=beside]:is([data-phase=goodbyes],[data-phase=mic-hunt],[data-phase=wrap],[data-recap]) #view{inset:calc(var(--top) + 6px) 5px calc(var(--desk) + 4px) 5px}
- [data-layout=beside] .desk{inset:auto 0 0 0;width:auto;height:var(--desk);display:grid;grid-template:"panel panel" auto "say buzz" 1fr "keys buzz" auto/1fr 168px;gap:10px 14px;align-content:start;padding:15px 16px 12px;background:repeating-linear-gradient(91deg,#0000 0 38px,#2c0d0416 38px 41px,#0000 41px 97px),linear-gradient(#7d3511,#4a1c08);border-top:6px solid var(--gold)}
- [data-layout=beside] .panel{grid-area:panel;gap:9px}[data-layout=beside] .buzzer-slot{align-self:end;margin:0}.buzzer{width:168px}
+ [data-layout=beside] .desk{inset:auto 0 0 0;width:auto;height:var(--desk);display:grid;grid-template:"panel panel" auto "say buzz" 1fr "keys buzz" auto/minmax(0,1fr) var(--button,168px);gap:10px 14px;align-content:start;padding:15px 16px 12px;background:repeating-linear-gradient(91deg,#0000 0 38px,#2c0d0416 38px 41px,#0000 41px 97px),linear-gradient(#7d3511,#4a1c08);border-top:6px solid var(--gold)}
+ [data-layout=beside] .panel{grid-area:panel;gap:9px}
+ /* The button takes the space that is left and never covers a word. */
+ [data-layout=beside]:not([data-phase=complete]) .buzzer-slot{align-self:stretch;align-items:end;margin:0;container-type:size}.buzzer{width:168px}
+ [data-layout=beside]:not([data-phase=complete]) .buzzer{width:min(100cqw,(100cqh + 6px)*1.302)}[data-phase=complete] .buzzer-slot{align-self:end;margin:0}
  .panel h2{font-size:24px}.panel>p{font-size:16px;line-height:1.36}.board{padding:5px 14px}.board strong{font-size:28px}.board span{max-width:none}
  :is([data-phase=host],[data-phase=boot],[data-phase=wave],[data-phase=mic-hunt]) .card{display:none}
  .card{min-height:0;padding:9px 13px 11px}.card .bulb{--size:34px}.card-head{gap:10px;margin-bottom:4px}.panel .card h3{font-size:22px}.card p{font-size:15.5px;line-height:1.3}
@@ -317,13 +323,38 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  [data-phase=mic-hunt] .tile-plate{right:27%;padding:0 0 0 .4em;font-size:11px}[data-phase=mic-hunt] .buzzer-slot{display:none}[data-phase=mic-hunt] .say{grid-column:1/-1}
  [data-phase=complete][data-layout=beside]{--desk:62dvh}.made-for{white-space:nowrap;font-size:13px!important}[data-phase=complete][data-layout=beside] #view{top:calc(var(--top) + 48px)!important}[data-recap][data-layout=beside] #view{top:calc(var(--top) + 6px)!important}.is-wings .tile-plate{padding:0}.is-wings .tile-short{font-size:11px}[data-phase=complete] .key-pair{grid-template-columns:1fr}
  [data-phase=complete] .desk{grid-template:"panel panel" minmax(0,1fr) "keys buzz" auto/minmax(0,1fr) 168px}[data-phase=complete] .panel{height:100%}[data-phase=complete] .buzzer{width:160px;margin-top:-2px}[data-phase=complete] .key-pair{gap:8px}
- .humans .presence-grid{max-height:none;grid-auto-flow:column;grid-auto-columns:104px;grid-template-columns:none;overflow:auto hidden}.humans h3{display:none}.humans{margin-right:166px}
+ .humans .presence-grid{max-height:none;grid-auto-flow:column;grid-auto-columns:104px;grid-template-columns:none;overflow:auto hidden}.humans h3{display:none}
+ .desk:has(.humans){grid-template:"head head" auto "prompt prompt" auto "card card" auto "people buzz" minmax(60px,1fr)/minmax(0,1fr) var(--button,168px)!important;gap:9px 14px!important}
+ .desk:has(.humans) .panel{display:contents}.desk:has(.humans) :is(.say,.keys){display:none}
+ .desk:has(.humans) h2{grid-area:head}#room-prompt{grid-area:prompt}.desk:has(.humans) .card{grid-area:card}.humans{grid-area:people;overflow:hidden;container:people/size}
+ .is-flat .buzzer-word{padding:0 8%;font-size:min(32px,17cqw)}
+ @container people (max-height:117px){.person-action{display:none}}
+ @container people (max-height:98px){.human strong{display:none}.human{padding-bottom:4px}}
+ @container people (max-height:73px){.human canvas{height:calc(100cqh - 15px);object-fit:cover}}
  .prize{padding:12px 15px 14px}.prize h3{font-size:18px}.prize p{font-size:15px}.prize .key{margin-top:8px}
  #workflow-dialog{border-left:0;padding:16px 18px 30px}.lamps{grid-template-columns:1fr}.drawer-heading h2{font-size:28px}
  .portrait-dialog{padding:20px 18px 24px}.portrait-dialog h2{font-size:28px}.draw-tools{flex-wrap:wrap}.draw-colors button{width:42px;height:42px}#avatar-choices{gap:9px}.dialog-actions{grid-template-columns:1fr}
 }
+/* Phones with little height, like an iPhone with the Safari bars showing: tighter, never cut off. */
+@media(max-width:480px) and (max-height:760px){.panel h2{font-size:clamp(18px,5.4vw,24px)}.no-3d .title{display:none}}
+@media(max-width:480px) and (max-height:640px){
+ [data-phase=lobby]{--desk:304px}[data-phase=lobby] .desk{padding-top:11px;padding-bottom:9px}[data-phase=lobby] .buzzer{width:156px;margin:0 0 6px}[data-phase=lobby] .caption{font-size:17px}[data-phase=lobby] .human-counter{font-size:13.5px;margin-top:1px}
+ [data-layout=beside] .desk,.desk:has(.humans){padding-top:11px;padding-bottom:9px;row-gap:7px!important}[data-layout=beside] .panel{gap:7px}.panel>p{font-size:15px;line-height:1.3}
+ .card{padding:7px 11px 8px}.card .bulb{--size:27px}.panel .card h3{font-size:19px}.card p{font-size:14.5px;line-height:1.28}.card-count{top:12px;right:12px;font-size:14.5px}
+ [data-layout=beside]:not([data-phase=complete]) .say{padding:7px 12px 8px}[data-layout=beside] .caption{font-size:14.5px}[data-layout=beside] .caption-who{margin-top:1px;font-size:13px}
+ [data-phase=spotlight] h2+p:not(#room-prompt){display:none}
+ [data-layout=beside]:is([data-phase=goodbyes],[data-phase=mic-hunt],[data-phase=wrap]) #view{top:calc(var(--top) + 8px)!important}
+}
+/* Narrow phones: everything in the top bar and both lobby buttons stay on one line. */
+@media(max-width:374px){
+ .strip{padding:0 10px;gap:8px}.brand{font-size:clamp(14.5px,4.6vw,17px)}.on-air{font-size:13px;padding:6px 7px 5px}
+ [data-layout=front] .keys{gap:9px}[data-layout=front] .key{padding:8px 11px;gap:7px;font-size:14.5px}[data-layout=front] .key-links{gap:2px 12px}[data-layout=front] :is(.key-links button,.key-links a){font-size:13.5px}
+}
+@media(max-width:339px){.strip{gap:6px}.on-air{font-size:12px;padding:6px 6px 5px}[data-layout=front] .desk{padding-left:14px;padding-right:14px}[data-layout=front] .key{padding:8px 8px;gap:6px;font-size:13.5px}[data-layout=front] .key-links{gap:2px 9px}[data-layout=front] :is(.key-links button,.key-links a){font-size:12.5px}[data-layout=beside] .say .caption{font-size:13.5px}}
 @media(hover:none){.fine:has(kbd){display:none}}
-@media(max-width:480px){.on-air{margin-left:auto}.strip-end{margin-left:0}.call{display:none}}
+@media(max-width:480px){.on-air{margin-left:auto}.on-air i{display:none}.strip-end{margin-left:0}.call{display:none}[data-layout=beside]:is([data-phase=goodbyes],[data-phase=wrap]){--button:146px}.has-3d .tile{font-size:clamp(10px,2.95vw,11.5px)}}
+/* A phone held sideways has no room for the stage. The meeting goes on behind this card. */
+@media(orientation:landscape) and (max-height:480px) and (pointer:coarse){.turn{display:block;position:fixed;inset:0;z-index:5;background:linear-gradient(#5f0f0b,#240b04)}.turn .notice-card{top:50%}}
 
 /* ---------- no 3D: the same show as painted flats ---------- */
 .no-3d{--cx:50%;--cy:46%;background:radial-gradient(circle at var(--cx) var(--cy),#ffd76a00,#5f0f0b99 82%),repeating-conic-gradient(from 4deg at var(--cx) var(--cy),#f0861d 0 7.5deg,#ffb52e 7.5deg 15deg)}

@@ -31,10 +31,11 @@ const room=new Room({camera,sound,sam,theatre,lights,error:setError,record:recor
 // Scenes with something to read put the controls beside the stage; the rest
 // keep them on the desk below it.
 const BESIDE=new Set(['boot','host','wave','goodbyes','mic-hunt','wrap','spotlight','complete','alone','expired']);
-const LIGHT={lobby:'On air',countdown:'Leaving soon',spotlight:'Exit cancelled',leaving:'Leaving',complete:'Off air',alone:'Off air',expired:'Off air'};
+// Phones drop the words in <i>, so the label never pushes the sound button away.
+const LIGHT={lobby:'On air',countdown:'Leaving<i> soon</i>',spotlight:'<i>Exit </i>cancelled',leaving:'Leaving',complete:'Off air',alone:'Off air',expired:'Off air'};
 function setScene(name,extra={}){
  document.body.dataset.phase=name;document.body.dataset.layout=BESIDE.has(name)?'beside':'front';
- const light=$('#meeting-status');light.textContent=LIGHT[name]||'On air';light.dataset.state=['complete','alone','expired'].includes(name)?'off':name==='spotlight'?'stop':'on';
+ const light=$('#meeting-status');light.innerHTML=LIGHT[name]||'On air';light.dataset.state=['complete','alone','expired'].includes(name)?'off':name==='spotlight'?'stop':'on';
  document.body.toggleAttribute('data-recap',name==='complete'&&lights.recapping);
  theatre.update({phase:name,people:null,floor:null,tiles:{},recap:lights.recapping,dark:lights.dark,...extra});
 }
