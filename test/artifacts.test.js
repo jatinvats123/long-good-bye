@@ -28,3 +28,10 @@ test('provider failures use an explicitly labeled fallback',async()=>{
  try{const n=await writeMinutes('Brutally Honest',{seconds:120},async()=>({ok:false,status:429}));assert.equal(n.source,'scripted-fallback');assert.equal(n.reason,'provider-http-429');}
  finally{if(original===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=original;}
 });
+test('A busy Gemini model hands the minutes to the next model',async()=>{
+ const key=process.env.GEMINI_API_KEY,chosen=process.env.GEMINI_MODEL,asked=[];process.env.GEMINI_API_KEY='test-key';delete process.env.GEMINI_MODEL;
+ try{
+  const n=await writeMinutes('Corporate',{seconds:110},async url=>{asked.push(url);return asked.length===1?{ok:false,status:503}:{ok:true,json:async()=>({candidates:[{content:{parts:[{text:'Leaving was aligned.'}]}}]})};});
+  assert.equal(n.source,'ai');assert.equal(n.text,'Leaving was aligned.');assert.equal(asked.length,2);assert.notEqual(asked[0],asked[1]);assert.ok(asked[1].includes(n.model));
+ }finally{if(key===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=key;if(chosen!==undefined)process.env.GEMINI_MODEL=chosen;}
+});

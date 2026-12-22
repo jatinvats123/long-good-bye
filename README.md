@@ -2,6 +2,8 @@
 
 One meeting. Twelve versions of you. Just try to say goodbye.
 
+**Play it live: [the-long-goodbye.onrender.com](https://the-long-goodbye.onrender.com)**
+
 Leaving a meeting normally takes one click. Here the host acknowledges the request, eleven copies checkpoint their goodbyes, someone leaves their lunch mic on, and a goodbye wave becomes a raised hand. After you finally leave, the phone copy turns up and a weekly retro is offered.
 
 **Run locally**
@@ -114,7 +116,7 @@ Public counters count active visitor sessions with a 90-second heartbeat window.
 
 **AI notetaker**
 
-Configure GEMINI_API_KEY in the ignored .env file for Gemini. The default model is gemini-3.5-flash-lite, configurable with GEMINI_MODEL. The provider receives only numeric and text gameplay facts. It never receives video, photos, or actual call contents. OPENAI_API_KEY and NOTETAKER_MODEL are an optional alternative.
+Configure GEMINI_API_KEY in the ignored .env file for Gemini. The default model is gemini-3.1-flash-lite, configurable with GEMINI_MODEL. If a model is busy, the next one writes the minutes. The provider receives only numeric and text gameplay facts. It never receives video, photos, or actual call contents. OPENAI_API_KEY and NOTETAKER_MODEL are an optional alternative.
 
 Without a configured or successful provider, the app explicitly labels scripted fallback minutes. Fallback text is never presented as AI output.
 

@@ -1,3 +1,18 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
+async function askGemini(model,style,facts,transport,stop){
+ const response=await transport('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+  method:'POST',signal:AbortSignal.any([stop,AbortSignal.timeout(14000)]),
+  headers:{'x-goog-api-key':process.env.GEMINI_API_KEY,'Content-Type':'application/json'},
+  body:JSON.stringify({systemInstruction:{parts:[{text:'Write meeting minutes in under 130 words in the '+style+' style. Be silly and kind. Only use supplied gameplay facts. Do not invent attendees or insult the player. End with: This meeting could have been an event.'}]},
+   contents:[{role:'user',parts:[{text:JSON.stringify(facts)}]}],generationConfig:{maxOutputTokens:512}})
+ });
+ if(!response.ok)throw Error('provider-http-'+response.status);
+ const result=await response.json();
+ const text=(result.candidates||[]).flatMap(c=>c.content?.parts||[]).filter(c=>typeof c.text==='string'&&!c.thought).map(c=>c.text).join('\n').trim();
+ if(!text)throw Error('empty-provider-output');
+ return text;
+}
 export async function writeMinutes(style,facts,transport=fetch) {
  const friendly=style==='Corporate';
  const fallback=facts.room
@@ -8,18 +23,20 @@ export async function writeMinutes(style,facts,transport=fetch) {
  if(!process.env.OPENAI_API_KEY&&!process.env.GEMINI_API_KEY)return {text:fallback,source:'scripted',style,model:null};
  try{
   if(process.env.GEMINI_API_KEY){
-   const model=process.env.GEMINI_MODEL||'gemini-3.5-flash-lite';
-   const response=await transport('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
-    method:'POST',signal:AbortSignal.timeout(18000),
-    headers:{'x-goog-api-key':process.env.GEMINI_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({systemInstruction:{parts:[{text:'Write meeting minutes in under 130 words in the '+style+' style. Be silly and kind. Only use supplied gameplay facts. Do not invent attendees or insult the player. End with: This meeting could have been an event.'}]},
-     contents:[{role:'user',parts:[{text:JSON.stringify(facts)}]}],generationConfig:{maxOutputTokens:512}})
-   });
-   if(!response.ok)throw Error('provider-http-'+response.status);
-   const result=await response.json();
-   const text=(result.candidates||[]).flatMap(c=>c.content?.parts||[]).filter(c=>typeof c.text==='string'&&!c.thought).map(c=>c.text).join('\n').trim();
-   if(!text)throw Error('empty-provider-output');
-   return {text,source:'ai',provider:'Gemini',style,model};
+   // A free AI model is sometimes busy or slow. If one has not answered in
+   // 2.5 seconds, ask the next as well and keep whichever finishes first.
+   const models=new Set([process.env.GEMINI_MODEL||'gemini-3.1-flash-lite','gemini-3.1-flash-lite','gemini-3.5-flash-lite','gemini-3-flash-preview']);
+   const stop=new AbortController(),tries=[];let answer;
+   try{
+    for(const model of models){
+     const attempt=askGemini(model,style,facts,transport,stop.signal).then(text=>{answer??={text,source:'ai',provider:'Gemini',style,model};});
+     tries.push(attempt);
+     await Promise.race([Promise.any(tries).catch(()=>{}),attempt.catch(()=>{}),delay(2500)]);
+     if(answer)return answer;
+    }
+    await Promise.any(tries).catch(all=>{throw all.errors.at(-1);});
+    return answer;
+   }finally{stop.abort();}
   }
   const response=await transport('https://api.openai.com/v1/responses',{
    method:'POST',signal:AbortSignal.timeout(18000),

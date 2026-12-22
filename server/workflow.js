@@ -16,8 +16,8 @@ const event=(id,name,data={})=>({name:'goodbye/'+name,data:{meetingId:id,...data
 const closed=s=>!s||TERMINAL.includes(s.phase);
 const seconds=(id,n,fast=1)=>read(id)?.controls.fast?fast:n;
 // A slow Cloud handoff should not lengthen every speaking turn as well.
-// Each actual speaking step still holds its scheduler slot for 3–5 seconds.
-const speakingSeconds=id=>seconds(id,Date.now()-(read(id)?.createdAt||Date.now())>=60000?3:5,3);
+// Each actual speaking step still holds its scheduler slot for 2–5 seconds.
+const speakingSeconds=id=>{const late=Date.now()-(read(id)?.createdAt||Date.now());return seconds(id,late>=90000?2:late>=60000?3:5,late>=60000?2:3);};
 const effect=async(step,id,name,fn)=>{
  const state=await step.run(name,()=>{const s=change(id,name,fn);if(!s)return null;const{experiment,...safe}=s;return safe;});
  if(state)await step.realtime.publish('push-'+name,privateChannel(id).state,state);
@@ -341,7 +341,7 @@ const meeting=inngest.createFunction({id:'leave-one-meeting',triggers:{event:'go
  // The boss request goes first; the scheduler decides actual execution order.
  await step.sendEvent('fan-out-the-goodbyes',PARTICIPANTS.map((p,i)=>({id:id+'-reply-'+p.id,...event(id,'reply.queued',{tileId:p.id,index:i,priority:p.priority})})));
  await step.sendEvent('test-the-frozen-device',event(id,'reply.queued',{tileId:'frozen',duplicate:true}));
- await step.sendEvent('open-hotel-wifi',Array.from({length:32},(_,i)=>event(id,'wifi.probe',{tileId:'wifi',packet:'initial-'+i,frame:i})));
+ await step.sendEvent('open-hotel-wifi',Array.from({length:16},(_,i)=>event(id,'wifi.probe',{tileId:'wifi',packet:'initial-'+i,frame:i})));
  await step.sendEvent('start-the-real-echo',event(id,'echo',{tileId:'echo',echoId:'initial'}));
  await step.sendEvent('chat-burst',[
   'Thanks everyone!','Great sync.','Dropping for another call.','Can someone send the minutes?'

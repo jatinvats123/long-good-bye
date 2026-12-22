@@ -144,7 +144,7 @@ export function createRoomFunctions(inngest,{local}){
   await publish(step,room,'wave-prompt-'+roundId,x=>{if(x.round?.id===roundId){x.phase='wave';roomLog(x,4,'Each visitor is waiting for their own wave.',runId);}});
   await step.sendEvent('one-goodbye-per-real-person',s.round.people.map(person=>({id:roundId+'-person-'+person,...send(room,'person.goodbye',{roundId,person,priority:person===s.round.leaver?100:0})})));
   await step.sendEvent('local-copy-performances',[
-   send(room,'copies',{roundId}),...[...Array(24)].map((_,frame)=>send(room,'frame',{roundId,frame})),send(room,'echo',{roundId})
+   send(room,'copies',{roundId}),...[...Array(12)].map((_,frame)=>send(room,'frame',{roundId,frame})),send(room,'echo',{roundId})
   ]);
   const done=await step.waitForEvent('wait-for-room-byes',{event:'room/all.done',match:roundMatch,timeout:'150s'});
   if(!done&&roomRead(room)?.round?.done.length!==s.round.people.length){await publish(step,room,'failed-'+roundId,x=>{if(x.round?.id===roundId){x.phase='complete';x.failure='The goodbye could not finish. Please start another meeting.';}});return;}
