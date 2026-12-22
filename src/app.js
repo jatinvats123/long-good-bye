@@ -16,6 +16,8 @@ const sound=new Sound(),sam=new Sam();let privateLive=null,heartbeatTimer=null;
 Buzzer.sound=sound;
 const camera=new Camera($('#camera-source'),action=>sendAction(action),msg=>{setError(msg,false);updateCameraUI();if(room.active&&!camera.active)room.refresh();});
 const theatre=new Theatre({camera,sam});
+// Mouths follow the recorded voices, unless the copies are using your own bye.
+theatre.voice=id=>sound.bye?undefined:sound.lines.mouth(id);
 const extras=new Features({getState:()=>state,getSession:()=>session,action:sendAction,start:startMeeting,api,camera,sound,error:setError});
 // Bulbs, explaining card and the twelve-feature ending, for both kinds of game.
 const lights=new Lights({onRecap:()=>{
@@ -115,7 +117,7 @@ function updateGrid(){
  const counter=$('#farewell-counter'),n=state.replies.length;if(counter){const text=n+' / 11';if(counter.textContent!==text){counter.textContent=text;if(n)sound.play('bell');}const small=$('#card-count');if(small)small.textContent=text+' byes';}
  if(state.speaking?.id!==lastSpeaking){
   lastSpeaking=state.speaking?.id;
-  if(state.speaking&&phase==='goodbyes'){const line=state.speaking.line;setCaption(line==='…'?'You are frozen. Yes, still.':line,PARTICIPANTS.find(p=>p.id===state.speaking.id)?.name||'');}
+  if(sound.bye&&state.speaking&&phase==='goodbyes'){setCaption(state.speaking.line,PARTICIPANTS.find(p=>p.id===state.speaking.id)?.name||'');}
  }
 }
 function renderSpotlight(){
@@ -175,10 +177,11 @@ async function applyState(s){
  if(phase==='host'){samSays();if((s.samFrame||0)>(before?.samFrame||0)&&before?.phase==='host')sound.play('bell');}
  if(GRID.includes(phase))updateGrid();
  if(phase==='mic-hunt')setCaption(s.mic.quiet?'Silence. For a moment.':s.mic.muted?'Muted. Waiting for quiet.':'Someone is eating lunch. It might be you.');
- if(phase==='wrap')setCaption(s.mic.tail?.line||'I’ll give you your time back.','Sam');
+ if(phase==='wrap'&&!sound.lines.speaking)wrapCaption();
  extras.update(s);updateDetails();
- sound.sync(s);if(sound.hold&&GRID.includes(phase))setCaption('Your exit is important to us. Please hold.');
+ sound.sync(s);if(sound.hold&&!sound.lines.speaking&&GRID.includes(phase))setCaption('Your exit is important to us. Please hold.');
 }
+function wrapCaption(){setCaption(state.mic.tail?.line||'I’ll give you your time back.','Sam');}
 async function api(path,body){
  const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(session?{'X-Meeting-Token':session.token}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const json=await res.json();if(!res.ok)throw Error(json.error||'The meeting server did not respond.');return json;
@@ -188,7 +191,7 @@ async function startMeeting(options={}){
  $('#workflow-dialog').close();
  Buzzer.set({id:'leave-button',lines:['Trying','to leave'],locked:true});
  try{
-  await sound.enable();soundUI();
+  await sound.start();soundUI();
   if(!camera.active){await camera.portrait.edit();theatre.apply();}
   session=await api('/api/meetings',{autoplay:options.autoplay===true,fast:options.fast===true});sessionStorage.setItem('long-goodbye-session',JSON.stringify(session));
   phase='boot';setScene('boot',{samFrame:0});renderHost();setCaption('Asking the host if you can leave.');sound.play('curtain');
@@ -226,6 +229,7 @@ $('#close-workflow').onclick=()=>$('#workflow-dialog').close();
 $('#workflow-dialog').onclick=e=>{if(e.target===$('#workflow-dialog'))$('#workflow-dialog').close();};
 function soundUI(){const b=$('#sound-toggle'),label=sound.enabled?'Mute sound':'Turn sound on';b.innerHTML=icon(sound.enabled?'sound':'soundOff');b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(sound.enabled));b.title=label;}
 room.soundUI=soundUI;
+sound.lines.changed=()=>{const id=sound.lines.speaking;if(room.active){room.painted=0;return;}if(!state)return;extras.bubbles(state);if(id&&['goodbyes','wrap'].includes(phase))setCaption(sound.lines.line,PARTICIPANTS.find(p=>p.id===id)?.name||'');else if(phase==='wrap')wrapCaption();};
 $('#sound-toggle').onclick=async()=>{await sound.toggle();soundUI();};
 async function recordBye(){try{setError('Say “bye”. Recording for up to 3 seconds, on this device only.',false);await sound.recordBye();setError('Got it. Every copy will use your voice. The audio stays in this browser.',false);soundUI();}catch{setError('The microphone is not available, so your copies will use captions.',false);}}
 $('#record-voice').onclick=recordBye;

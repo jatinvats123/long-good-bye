@@ -14,7 +14,21 @@ export function wall({attr='data-id',joined=false}={}){
 // In a public room real visitors sit down first, on gold plates, and copies of
 // you keep the remaining seats warm.
 export function wings(names=null){
- return '<div class="wall is-wings" aria-hidden="true">'+COPIES.map((t,i)=>{const real=names?.[i],name=i===0?'Sam':real||SHORT[t.id];return '<div class="tile joined'+(real?' is-person':'')+'" data-box="'+i+'" style="--tile:'+t.color+'">'+plate(name,name)+'</div>';}).join('')+'</div>';
+ return '<div class="wall is-wings" aria-hidden="true">'+COPIES.map((t,i)=>{const real=names?.[i],name=i===0?'Sam':real||SHORT[t.id];const copy=i>0&&!real;return '<div class="tile joined'+(real?' is-person':'')+'" data-box="'+i+'"'+(copy?' data-voice="'+t.id+'"':'')+' style="--tile:'+t.color+'">'+(copy?'<div class="tile-bubble"></div>':'')+plate(name,name)+'</div>';}).join('')+'</div>';
+}
+// Put words in a bubble. On a small television it may be wider than the screen
+// it belongs to, so it is trimmed to its longest line.
+export function words(bubble,line){
+ if(!bubble||bubble.textContent===line)return;bubble.textContent=line;bubble.style.width='';
+ if(!line||!bubble.closest('.is-small.is-heard'))return;
+ const range=document.createRange();range.selectNodeContents(bubble);
+ bubble.style.width=Math.ceil(Math.max(...[...range.getClientRects()].map(r=>r.width)))+20+'px';
+}
+// Beside the podium only the copy being heard gets a speech bubble.
+export function spoken(lines){
+ for(const el of document.querySelectorAll('[data-voice]')){
+  const on=el.dataset.voice===lines.speaking;el.classList.toggle('is-heard',on);words(el.firstElementChild,on?lines.line:'');
+ }
 }
 export const madeFor=()=>'<p class="fine made-for">Made for <a href="'+CONTEST.url+'" target="_blank" rel="noopener">'+CONTEST.name+'</a></p>';
 export const alone=(name='You')=>'<div class="flat-you">'+mediaFrame(name)+'<span>'+esc(name)+'</span></div>';

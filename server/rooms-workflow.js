@@ -122,6 +122,8 @@ export function createRoomFunctions(inngest,{local}){
  const copies=define({id:'room-local-copy-turns',triggers:{event:'room/copies'},cancelOn:cancel},async({event:e,step,runId})=>{
   const {room,roundId}=e.data;
   for(const p of PARTICIPANTS){await publish(step,room,'copy-'+roundId+'-'+p.id,s=>{if(!roundOpen(s,roundId))return;s.copies[p.id]={...(s.copies[p.id]||{}),action:'wave',actionAt:Date.now(),waveAt:Date.now(),runId};});await step.sleep('copy-turn-'+p.id,'1s');await publish(step,room,'copy-bye-'+roundId+'-'+p.id,s=>{if(!roundOpen(s,roundId))return;Object.assign(s.copies[p.id],{action:'bye',actionAt:Date.now()});});}
+  // The recorded voices queue up behind the waves. Four more seconds let all ten be heard.
+  await step.sleep('let-the-last-voices-finish','4s');
   await publish(step,room,'copies-done-'+roundId,s=>{if(roundOpen(s,roundId))s.copiesDone=roundId;});await step.sendEvent('copies-finished',send(room,'copies.done',{roundId}));
  });
  const timer=define({id:'room-cancellable-exit',triggers:{event:'room/exit'},cancelOn:[{event:'room/hand.raised',match:'data.attemptId'}]},async({event:e,step,runId})=>{

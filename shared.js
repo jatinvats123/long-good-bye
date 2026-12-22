@@ -1,15 +1,15 @@
 export const PARTICIPANTS = [
  {id:'muted',name:'You, but on mute',label:'STILL MUTED',line:'Ah. The button was here all along.',color:'#8976b7',kind:'muted',primitives:[1,3],priority:0},
- {id:'phone',name:'You (joined from phone)',label:'PORTRAIT MODE',line:'Byeee! Wait, am I sideways?',color:'#698b87',kind:'phone',primitives:[4],priority:0},
- {id:'wifi',name:'You on hotel Wi-Fi',label:'HOTEL WI-FI',line:'Goo… goo… goodbye.',color:'#a58a71',kind:'wifi',primitives:[7],priority:0},
- {id:'polite',name:'You, being polite',label:'PEOPLE PLEASER',line:'No, you hang up first.',color:'#9a8196',kind:'polite',primitives:[6],priority:0},
- {id:'lunch',name:'You, eating lunch',label:'WHO LEFT THEIR MIC ON?',line:'Great sync. Love a sync.',color:'#72899b',kind:'lunch',primitives:[8],priority:0},
- {id:'overachiever',name:'You (one quick thing)',label:'HAND RAISED',line:"I know we're over time, but…",color:'#a3945d',kind:'urgent',urgent:true,priority:120,primitives:[10]},
- {id:'echo',name:'You in the echo room',label:'ECHO… ECHO…',line:'Bye. Bye. Bye.',color:'#6c8797',kind:'echo',primitives:[8],priority:0},
- {id:'boss',name:'You with manager energy',label:'CIRCLES BACK',line:'Let’s take this offline. We are online.',color:'#8d8371',kind:'boss',priority:240,primitives:[10]},
- {id:'frozen',name:'You (definitely still here)',label:'FROZEN AT THE WORST TIME',line:'…',color:'#8d8c9b',kind:'frozen',primitives:[2],priority:0},
- {id:'enthusiast',name:'You, aggressively waving',label:'TOO MUCH ENERGY',line:'BYEEEEEEEE.',color:'#83966b',kind:'enthusiast',primitives:[9],priority:0},
- {id:'last',name:'You on your old laptop',label:'STILL LOADING',line:'Sorry, what did I miss?',color:'#9a786e',kind:'last',primitives:[5,11],priority:0}
+ {id:'phone',name:'You (joined from phone)',label:'PORTRAIT MODE',line:'Bye! Wait, why is everyone sideways?',color:'#698b87',kind:'phone',primitives:[4],priority:0},
+ {id:'wifi',name:'You on hotel Wi-Fi',label:'HOTEL WI-FI',line:'Can you hear me now?\nGood… bye.',color:'#a58a71',kind:'wifi',primitives:[7],priority:0},
+ {id:'polite',name:'You, being polite',label:'PEOPLE PLEASER',line:'You hang up first. No, you. No, YOU.',color:'#9a8196',kind:'polite',primitives:[6],priority:0},
+ {id:'lunch',name:'You, eating lunch',label:'WHO LEFT THEIR MIC ON?',line:'Mmm. Wait, am I not on mute?',color:'#72899b',kind:'lunch',primitives:[8],priority:0},
+ {id:'overachiever',name:'You (one quick thing)',label:'HAND RAISED',line:'One quick thing. It’s only forty-seven slides.',color:'#a3945d',kind:'urgent',urgent:true,priority:120,primitives:[10]},
+ {id:'echo',name:'You in the echo room',label:'ECHO… ECHO…',line:'Is there an echo?',color:'#6c8797',kind:'echo',primitives:[8],priority:0},
+ {id:'boss',name:'You with manager energy',label:'CIRCLES BACK',line:'Great meeting! Same time, in five minutes?',color:'#8d8371',kind:'boss',priority:240,primitives:[10]},
+ {id:'frozen',name:'You (definitely still here)',label:'FROZEN AT THE WORST TIME',line:'Guys, I think I’m fro',color:'#8d8c9b',kind:'frozen',primitives:[2],priority:0},
+ {id:'enthusiast',name:'You, aggressively waving',label:'TOO MUCH ENERGY',line:'BYEEE! Love you! I mean… best regards.',color:'#83966b',kind:'enthusiast',primitives:[9],priority:0},
+ {id:'last',name:'You on your old laptop',label:'STILL LOADING',line:'Hi everyone! Did we start yet?',color:'#9a786e',kind:'last',primitives:[5,11],priority:0}
 ];
 export const PRIMITIVES=[
  ['Durable steps','Each copy checkpoints unmute → wave → bye → leave.'],

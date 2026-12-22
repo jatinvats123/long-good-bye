@@ -1,4 +1,5 @@
 import { COPY_MEDIA,PARTICIPANTS } from '/shared.js';
+import { Voices } from '/src/voices.js';
 import { Portrait } from './portrait.js';
 
 export class Camera {
@@ -66,20 +67,21 @@ export class Camera {
 }
 
 export class Sound{
- constructor(){this.enabled=false;this.voices=new Map();this.played=new Set();this.nodes=new Set();}
- async enable(){this.ctx??=new(window.AudioContext||window.webkitAudioContext)();await this.ctx.resume();this.enabled=true;}
- async toggle(){if(this.enabled){this.enabled=false;this.stopAll();}else await this.enable();return this.enabled;}
+ constructor(){this.enabled=false;this.lines=new Voices();this.played=new Set();this.nodes=new Set();}
+ async enable(){this.ctx??=new(window.AudioContext||window.webkitAudioContext)();await this.ctx.resume();this.enabled=true;this.lines.load(this.ctx);this.lines.volume(true);}
+ // Browsers allow sound only after a click. Whoever muted the show stays muted.
+ async start(){if(!this.muted)await this.enable();}
+ async toggle(){this.muted=this.enabled;if(this.enabled){this.enabled=false;this.stopAll();this.lines.volume(false);}else await this.enable();return this.enabled;}
  async recordBye(){
   await this.enable();const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false}),chunks=[],rec=new MediaRecorder(stream);this.recording=rec;this.recordStream=stream;
   return new Promise((resolve,reject)=>{rec.ondataavailable=e=>chunks.push(e.data);rec.onerror=e=>{stream.getTracks().forEach(t=>t.stop());reject(e.error);};rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());clearTimeout(this.recordLimit);try{this.bye=await this.ctx.decodeAudioData(await new Blob(chunks,{type:rec.mimeType}).arrayBuffer());resolve();}catch(e){reject(e);}};rec.start();this.recordLimit=setTimeout(()=>this.finishRecording(),3000);});
  }
  finishRecording(){if(this.recording?.state==='recording')this.recording.stop();}
+ // With your own recorded bye, every copy uses that instead of its own line.
  async voice(id,turn,hold=false,extraDelay=0){
-  if(!this.enabled||!this.ctx||COPY_MEDIA[id]?.silent)return;const key=id+':'+turn;if(!hold&&this.played.has(key))return;this.played.add(key);const cfg=COPY_MEDIA[id]||{};let buffer=this.bye;
-  if(!buffer){if(!this.voices.has(id))this.voices.set(id,fetch('/voices/'+id+'.mp3').then(async r=>r.ok?this.ctx.decodeAudioData(await r.arrayBuffer()):null).catch(()=>null));buffer=await this.voices.get(id);}
-  if(!buffer||!this.enabled)return;const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();source.buffer=buffer;source.playbackRate.value=cfg.rate||1;source.detune.value=(cfg.pitch||0)*100;source.loop=hold;gain.gain.value=hold?.035:.25;source.connect(gain);gain.connect(this.ctx.destination);source.start(this.ctx.currentTime+(cfg.delayMs||0)/1000+extraDelay);source.onended=()=>this.nodes.delete(source);this.nodes.add(source);return source;
+  if(!this.enabled||!this.ctx||COPY_MEDIA[id]?.silent)return;const key=id+':'+turn;if(!hold&&this.played.has(key))return;this.played.add(key);const cfg=COPY_MEDIA[id]||{},buffer=this.bye;if(!buffer)return;const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();source.buffer=buffer;source.playbackRate.value=cfg.rate||1;source.detune.value=(cfg.pitch||0)*100;source.loop=hold;gain.gain.value=hold?.035:.25;source.connect(gain);gain.connect(this.ctx.destination);source.start(this.ctx.currentTime+(cfg.delayMs||0)/1000+extraDelay);source.onended=()=>this.nodes.delete(source);this.nodes.add(source);return source;
  }
- sync(s){for(const[id,t]of Object.entries(s?.tileStates||{})){if(t.action==='bye'&&id!=='echo')this.voice(id,t.actionAt);if(id==='echo'&&t.echoAt&&this.echoTurn!==t.echoAt){this.echoTurn=t.echoAt;for(let i=0;i<3;i++)this.voice('echo',t.echoAt+'-'+i,false,i);}}if(s&&!['complete','alone','expired'].includes(s.phase)&&Date.now()-s.createdAt>75000&&!this.hold){this.hold=true;['polite','phone','last'].forEach(id=>this.voice(id,'hold',true));}if(['complete','alone','expired'].includes(s?.phase)){this.stopAll();this.hold=false;}}
+ sync(s){if(this.bye)this.lines.hush();else this.lines.sync(s?.tileStates,s?.phase,s?.early);for(const[id,t]of Object.entries(s?.tileStates||{})){if(t.action==='bye'&&id!=='echo')this.voice(id,t.actionAt);if(id==='echo'&&t.echoAt&&this.echoTurn!==t.echoAt){this.echoTurn=t.echoAt;for(let i=0;i<3;i++)this.voice('echo',t.echoAt+'-'+i,false,i);}}if(s&&!['complete','alone','expired'].includes(s.phase)&&Date.now()-s.createdAt>75000&&!this.hold){this.hold=true;['polite','phone','last'].forEach(id=>this.voice(id,'hold',true));}if(['complete','alone','expired'].includes(s?.phase)){this.stopAll();this.hold=false;}}
  stopAll(){for(const n of this.nodes)try{n.stop();}catch{}this.nodes.clear();this.hunt(false,0);}
  tone(freq,at,length,volume=.04,type='sine',to=freq){
   const o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime+at;o.type=type;o.frequency.setValueAtTime(freq,t);if(to!==freq)o.frequency.exponentialRampToValueAtTime(to,t+length);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+length);o.connect(g);g.connect(this.ctx.destination);o.start(t);o.stop(t+length+.02);
@@ -100,5 +102,5 @@ export class Sound{
   else this.tone(587,0,.15,.03);
  }
  hunt(leaking,proximity){if(!this.enabled||!this.ctx||!leaking){if(this.noiseGain)this.noiseGain.gain.value=0;return;}if(!this.noise){const b=this.ctx.createBuffer(1,this.ctx.sampleRate,this.ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.3;this.noise=this.ctx.createBufferSource();this.noise.buffer=b;this.noise.loop=true;this.filter=this.ctx.createBiquadFilter();this.filter.type='lowpass';this.noiseGain=this.ctx.createGain();this.noise.connect(this.filter);this.filter.connect(this.noiseGain);this.noiseGain.connect(this.ctx.destination);this.noise.start();}this.filter.frequency.value=180+proximity*3800;this.noiseGain.gain.value=.015+proximity*.22;}
- release(){this.finishRecording();this.recordStream?.getTracks().forEach(t=>t.stop());this.stopAll();this.bye=null;this.played.clear();}
+ release(){this.finishRecording();this.recordStream?.getTracks().forEach(t=>t.stop());this.stopAll();this.lines.reset();this.bye=null;this.played.clear();}
 }

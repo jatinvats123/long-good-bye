@@ -1,4 +1,5 @@
 import { PARTICIPANTS,TERMINAL } from '/shared.js';
+import { spoken,words } from './wall.js';
 import { posed,sunburst } from './avatar.js';
 import { drawPhotoStrip,missedShot } from './photos.js';
 import { icon } from './icons.js';
@@ -61,6 +62,16 @@ export class Features{
    }catch{}
   }
  }
+ bubbles(s){
+  for(const p of[{id:'you'},...PARTICIPANTS]){
+   const tile=$('[data-id="'+p.id+'"]');if(!tile)continue;
+   const t=s.tileStates[p.id],crashed=Boolean(s.crashed?.[p.id]);
+   tile.classList.toggle('copy-crashed',crashed);tile.classList.toggle('is-heard',!crashed&&this.sound.lines.speaking===p.id);tile.classList.toggle('is-done',t?.action==='leave');
+   tile.dataset.action=crashed?'crashed':t?.action||'waiting';
+   const line=crashed?'Crashed. Retrying one step.':this.sound.bye?t?.action==='bye'?t.line||'…':'':this.sound.lines.bubble(p.id,t?.action);words(tile.querySelector('.tile-bubble'),line);
+  }
+  spoken(this.sound.lines);
+ }
  update(s){
   const active=Boolean(s)&&!TERMINAL.includes(s.phase);
   $('#fast-forward').disabled=!active||s.controls.fast;
@@ -69,13 +80,7 @@ export class Features{
   $('#watch-mode').disabled=Boolean(s)&&TERMINAL.includes(s.phase);
   document.querySelectorAll('[data-sabotage]').forEach(b=>b.disabled=!active||['boot','host','wave'].includes(s.phase));
   if(!s)return;
-  for(const p of[{id:'you'},...PARTICIPANTS]){
-   const tile=$('[data-id="'+p.id+'"]');if(!tile)continue;
-   const t=s.tileStates[p.id],crashed=Boolean(s.crashed?.[p.id]);
-   tile.classList.toggle('copy-crashed',crashed);tile.classList.toggle('is-done',t?.action==='leave');
-   tile.dataset.action=crashed?'crashed':t?.action||'waiting';
-   const line=crashed?'Crashed. Retrying one step.':t?.action==='bye'?t.line||'…':'',bubble=tile.querySelector('.tile-bubble');if(bubble&&bubble.textContent!==line)bubble.textContent=line;
-  }
+  this.bubbles(s);
   put($('#speaking-queue'),(s.activeSpeakers||[]).map(id=>'<li class="queue-active"><span>Speaking</span>'+esc(PARTICIPANTS.find(t=>t.id===id)?.name)+'</li>').join('')+
    (s.speakingQueue||[]).map(t=>'<li><span>'+(t.priority?'Priority +'+t.priority:'Queued')+'</span>'+esc(t.name)+'</li>').join('')||'<li class="empty-queue">Nobody is waiting to speak right now.</li>');
   put($('#chat-burst'),(s.chat||[]).slice(-4).map(t=>'<p>'+esc(t.text)+' <small>batched</small></p>').join('')||'<p>The chat has not caught up yet.</p>');

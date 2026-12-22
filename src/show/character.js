@@ -227,7 +227,7 @@ export class Character{
    const hand=add(wrist,geometry('hand',handGeometry),skinPlain);hand.scale.set(q,1,1);wrist.scale.setScalar(1.12);
    return {shoulder,elbow,wrist,side:q,up:0};
   });
-  this.state={mouth:'rest',mouthAmount:0,raise:[0,0],wave:0,look:[0,0],tilt:0,blink:0,brow:0,lid:0,frozen:false};this.phase=Math.random()*10;this.nextBlink=1+Math.random()*4;this.blinkT=9;this.lookNow=[0,0];this.browNow=0;this.lidNow=0;this.pose(0);
+  this.state={mouth:'rest',mouthAmount:0,raise:[0,0],wave:0,look:[0,0],tilt:0,blink:0,brow:0,lid:0,frozen:false,level:null};this.phase=Math.random()*10;this.nextBlink=1+Math.random()*4;this.blinkT=9;this.lookNow=[0,0];this.browNow=0;this.lidNow=0;this.pose(0);
  }
  set(next){Object.assign(this.state,next);}
  pose(time,dt=0){
@@ -242,8 +242,8 @@ export class Character{
   for(const e of this.eyes){e.eye.rotation.set(-this.lookNow[1]*.42,this.lookNow[0]*.50,0);e.upper.rotation.x=-mix(.74+this.lookNow[1]*.10,-.42,close);e.lower.rotation.x=mix(.78,.42,close);for(const c of e.sparks)c.visible=close<.55;}
   this.brows.forEach((b,i)=>{b.position.y=this.browNow*.11-close*.018;b.rotation.z=(i?1:-1)*this.browNow*-.05;});
   // Mouth: speech is a loose sum of sines so eleven copies never sync up.
-  const talk=s.mouth==='speak'?clamp(.52+.38*Math.sin(t*13)+.24*Math.sin(t*21.7+1)+.12*Math.sin(t*7.1)):0,chew=s.mouth==='chew'?.5+.5*Math.sin(t*9):0;
-  const want={talk:s.mouth==='speak'?talk*.95:0,laugh:s.mouth==='laugh'?.86+.10*Math.sin(t*11):0,o:s.mouth==='o'?1:s.mouth==='speak'?clamp(Math.sin(t*5.3))*.35*(1-talk):0,flat:s.mouth==='flat'?1:0,chew:s.mouth==='chew'?chew:0};
+  const heard=s.level!=null,talk=s.mouth==='speak'?heard?clamp(s.level*1.08):clamp(.52+.38*Math.sin(t*13)+.24*Math.sin(t*21.7+1)+.12*Math.sin(t*7.1)):0,chew=s.mouth==='chew'?.5+.5*Math.sin(t*9):0;
+  const want={talk:s.mouth==='speak'?talk*.95:0,laugh:s.mouth==='laugh'?.86+.10*Math.sin(t*11):0,o:s.mouth==='o'?1:s.mouth==='speak'?heard?(s.level>.25&&s.level<.6?.3:0):clamp(Math.sin(t*5.3))*.35*(1-talk):0,flat:s.mouth==='flat'?1:0,chew:s.mouth==='chew'?chew:0};
   this.mouth.forEach(m=>MOUTH_NAMES.forEach((k,i)=>{m.morphTargetInfluences[i]=ease(m.morphTargetInfluences[i],want[k],k==='talk'||k==='chew'?26:14);}));
   // Arms
   const w=s.wave;

@@ -85,8 +85,11 @@ body:not([data-phase=lobby],[data-phase=alone],[data-phase=expired]) .call .meet
 .tile-plate{position:absolute;left:3.4%;right:3.4%;bottom:2.9%;height:15.6%;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 .5em;font-weight:600;line-height:1;white-space:nowrap}
 .tile-name,.tile-short{position:relative;top:.11em;overflow:hidden;text-overflow:ellipsis;padding:.12em 0}.tile-short{display:none}
 .is-wings .tile-name{display:none}.is-wings .tile-short{display:block;font-size:1.12em}
-.tile-bubble{position:absolute;left:50%;bottom:21%;translate:-50% 0;width:max-content;max-width:91%;background:var(--cream);color:var(--ink);font-weight:600;font-size:1.02em;line-height:1.18;text-align:center;text-wrap:balance;padding:.42em .8em .46em;border-radius:var(--round);box-shadow:0 3px 0 var(--amber),0 8px 18px #1a050266;transform-origin:50% 100%}
+.tile-bubble{position:absolute;left:50%;bottom:21%;translate:-50% 0;width:max-content;max-width:91%;background:var(--cream);color:var(--ink);font-weight:600;font-size:1.02em;line-height:1.18;text-align:center;text-wrap:balance;white-space:pre-line;padding:.42em .8em .46em;border-radius:var(--round);box-shadow:0 3px 0 var(--amber),0 8px 18px #1a050266;transform-origin:50% 100%}
 .tile-bubble:empty{display:none}
+/* While a copy talks, its words sit on the name plate so the mouth stays visible. */
+.tile.is-heard{z-index:2}.is-heard .tile-bubble{bottom:1.5%;max-width:96%;width:96%;padding:.34em .6em .4em}:is(.is-heard,.is-behind) .tile-plate{visibility:hidden}
+.is-small.is-heard .tile-bubble{width:max-content;min-width:96%;max-width:max(168%,162px);bottom:-9px;font-size:11.5px;line-height:1.12;padding:3px 7px 4px}.is-small.is-heard[data-side=left] .tile-bubble{left:1%;translate:0}.is-small.is-heard[data-side=right] .tile-bubble{left:auto;right:1%;translate:0}
 .run-link{font-weight:500;color:inherit;font-variant-numeric:tabular-nums}.run-link:hover{color:var(--gold)}
 .copy-crashed .tile-bubble{background:var(--red);color:#fff8e8;box-shadow:0 3px 0 var(--wine)}
 .mute-copy{position:absolute;inset:0;border:0;background:none;border-radius:var(--round);padding:0}
@@ -332,7 +335,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .no-3d .title span{display:block;font-size:2em}.no-3d:not([data-phase=lobby]) .title{display:none}
 .no-3d .wall{display:grid;grid-template:repeat(3,1fr)/repeat(4,1fr);gap:10px;height:100%}.no-3d .is-wings{display:none}
 .no-3d .tile{position:relative;min-height:0;border:7px solid #97160f;outline:2px solid var(--gold);outline-offset:-7px;border-radius:var(--round);overflow:hidden;background:var(--tile);opacity:.5;transition:opacity .3s}
-.no-3d .tile.joined{opacity:1}.no-3d .tile.speaking{border-color:var(--gold);outline-color:var(--cream)}
+.no-3d .tile.joined{opacity:1}.no-3d .tile:is(.speaking,.is-heard){border-color:var(--gold);outline-color:var(--cream)}
 .no-3d .media-frame,.no-3d .media-frame canvas{width:100%;height:100%;display:block;object-fit:cover}
 .no-3d .tile-plate{left:0;right:0;bottom:0;height:auto;padding:5px 8px;background:var(--butter);font-size:14px}
 .no-3d[data-recap] .ending{display:none}.no-3d[data-phase=complete] .buzzer-word{font-size:21px;line-height:1.08}.no-3d[data-phase=complete][data-layout=beside] .buzzer{width:min(170px,100%)}.no-3d[data-phase=complete][data-layout=beside] .buzzer-slot{margin-top:12px}

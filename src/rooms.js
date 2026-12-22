@@ -4,7 +4,7 @@ import { drawPortrait } from './portrait.js';
 import { Buzzer } from './buzzer.js';
 import { drawPhotoStrip } from './photos.js';
 import { icon } from './icons.js';
-import { esc,wall,wings,alone,madeFor } from './wall.js';
+import { esc,wall,wings,spoken,words,alone,madeFor } from './wall.js';
 import { featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s);
 const count=(n,one,many)=>n+' '+(n===1?one:many);
@@ -42,14 +42,14 @@ export class Room{
  reject(){this.waiting=true;this.rejected=true;clearInterval(this.heartbeat);this.live?.stop();sessionStorage.removeItem('goodbye-room');this.render();}
  async action(action,data={}){
   if(!this.session||this.waiting)return;
-  try{if(action==='wave'){this.camera.capture();this.theatre.wave();data.wave=this.camera.portrait.wave;}
+  try{if(action==='wave'){this.sound.start().then(()=>this.soundUI?.()).catch(()=>{});this.camera.capture();this.theatre.wave();data.wave=this.camera.portrait.wave;}
    await this.api('/'+this.session.room+'/action',{action,requestId:crypto.randomUUID(),...(this.state?.round?{roundId:this.state.round.id}:{}),...data});if(action==='wave')this.waveSent=this.state.round.id;
   }catch(e){this.error(e.message);}
  }
  async leave(){
   Buzzer.set({id:'room-leave',lines:['Trying','to leave'],locked:true});this.leaving=true;
   try{
-   await this.sound.enable();this.soundUI?.();
+   await this.sound.start();this.soundUI?.();
    if(!this.camera.active)await this.changeFace();
    await this.action('leave');
   }finally{this.leaving=false;this.render();}
@@ -59,7 +59,7 @@ export class Room{
   const s=this.state;if(!s){this.render();return;}
   if(s.round&&!['lobby','complete'].includes(s.phase)&&this.sawRound!==s.round.id){this.sawRound=s.round.id;sessionStorage.setItem('goodbye-round',s.round.id);}
   const fresh=this.missed(s),phase=fresh?'lobby':s.phase;
-  this.onState(s);this.camera.setPhase(phase);this.sound.sync({tileStates:fresh?{}:s.copies,phase,createdAt:!fresh&&s.startedAt||Date.now()});
+  this.onState(s);this.camera.setPhase(phase);this.sound.sync({tileStates:fresh?{}:s.copies,phase:fresh?'lobby':this.looking(s),early:true,createdAt:!fresh&&s.startedAt||Date.now()});
   if(phase==='complete'&&this.lastPhase!=='complete'){
    this.savedMoments=Object.fromEntries(['idle','awkward','away','wave'].map(name=>[name,this.camera.moments[name]?.[0]?.canvas]));
    if(this.camera.active)try{sessionStorage.setItem('room-photos-'+s.round.id,JSON.stringify(Object.fromEntries(Object.entries(this.savedMoments).filter(([,c])=>c).map(([k,c])=>[k,c.toDataURL('image/jpeg',.8)]))));}catch{}
@@ -131,7 +131,7 @@ export class Room{
   const timeout=s.round?.timeouts.includes(me),prompt=$('#room-prompt');
   const line=phase==='spotlight'?s.spotlight.name+' raised their hand. Go ahead.':phase==='countdown'?'Leaving together. Any raised hand stops everyone.':phase==='host'?'Someone pressed Leave. The host just needs one second.':timeout?'Everyone left without you. Your wave timed out.':phase==='wave'?'Someone pressed Leave. Now the whole room has to wave.':s.phase==='wave'?'Your wave is in. Waiting for everyone else.':'Eleven copies of each person are saying goodbye. Only you can see yours.';
   if(prompt&&prompt.textContent!==line)prompt.textContent=line;
-  this.say(this.sound.hold&&hasCopies?'Your exit is important to us. Please hold.':phase==='lobby'?'One meeting. Twelve versions of you. Just try to leave.':phase==='complete'?'This meeting could have been an event.':line);
+  this.say(this.sound.hold&&!this.sound.lines.speaking&&hasCopies?'Your exit is important to us. Please hold.':phase==='lobby'?'One meeting. Twelve versions of you. Just try to leave.':phase==='complete'?'This meeting could have been an event.':line);
   for(const m of shown){const el=panel.querySelector('[data-person="'+CSS.escape(m.id)+'"]');if(el){el.classList.toggle('speaking',m.action==='bye');const text=m.action==='bye'?'Bye!':m.action==='queued'?'In the queue':m.action==='wave'?'Waving':'',a=el.querySelector('.person-action');if(a.textContent!==text)a.textContent=text;}}
   put($('#speaking-queue'),members.filter(m=>['bye','queued'].includes(m.action)).slice(0,12).map(m=>'<li><span>'+(m.action==='bye'?'Speaking':'Queued')+'</span>'+esc(m.name)+'</li>').join('')||'<li class="empty-queue">Nobody is waiting to speak right now.</li>');
   put($('#chat-burst'),s.chat.map(m=>'<p>'+esc(m.name)+': Bye! <small>batched</small></p>').join('')||'<p>The chat has not caught up yet.</p>');
@@ -148,9 +148,10 @@ export class Room{
   }
   if(now-(this.painted||0)<80)return;this.painted=now;
   document.querySelectorAll('[data-copy]').forEach(tile=>{
-   const id=tile.dataset.copy,t=s.copies[id]||{};tile.dataset.action=t.action||'waiting';tile.classList.toggle('speaking',t.action==='bye');
-   const line=t.action==='bye'?t.line||'Bye!':'',bubble=tile.querySelector('.tile-bubble');if(bubble.textContent!==line)bubble.textContent=line;
+   const id=tile.dataset.copy,t=s.copies[id]||{};tile.dataset.action=t.action||'waiting';tile.classList.toggle('speaking',this.sound.bye?t.action==='bye':this.sound.lines.speaking===id);tile.classList.toggle('is-heard',this.sound.lines.speaking===id);
+   const line=this.sound.bye?t.action==='bye'?'Bye!':'':this.sound.lines.bubble(id,t.action);words(tile.querySelector('.tile-bubble'),line);
   });
+  spoken(this.sound.lines);
   document.querySelectorAll('.human canvas').forEach(c=>{const m=s.members[c.parentElement.dataset.person];if(m)drawPortrait(c.getContext('2d'),m.portrait,c.width,c.height,'',m.action==='wave'||m.ghost?m.wave:null,Date.now()-(m.actionAt||s.createdAt));});
   const left=$('#exit-seconds');if(left&&s.phase==='countdown'){const n=String(Math.max(1,Math.ceil(((s.exitDeadline||Date.now())-Date.now())/1000)));if(left.textContent!==n){left.textContent=n;this.sound.play('tick');}}
  }

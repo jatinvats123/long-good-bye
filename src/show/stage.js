@@ -174,10 +174,25 @@ export class Show{
   const zp=8.6,dist=this.eye.z-zp,half=dist*tan,top=this.eye.y+(this.look.y-this.eye.y)*(dist/Math.max(1,this.eye.z-this.look.z)),scale=half*2/45,shift=(this.h/2-this.off[1]-(this.top||0))/(this.h/2),y=top+half*(((this.h/2-(this.top||0))+this.off[1]*-1)/(this.h/2));
   this.pelmet.position.set(this.eye.x-(this.off[0])/(this.w/2)*half*this.camera.aspect*-1,y+(1-clamp(this.p.pelmet))*4*scale,zp);this.pelmet.scale.setScalar(scale);this.pelmet.visible=this.p.pelmet>.02;
  }
+ // Beside the podium, whoever talks comes forward until the whole television
+ // is in the picture.
+ lean(to){
+  const safe=this.safe;to.z+=2.6;to.turn*=.35;if(!safe)return;
+  // Close enough to be read, even in the small picture above a phone's controls.
+  const width=clamp(safe.width*.3,122,190);to.z=Math.max(to.z,this.camera.position.z-BOX.w*this.h/(2*Math.tan(this.camera.fov*Math.PI/360)*width));
+  const v=this.v??=new THREE.Vector3(),at=(x,y)=>{v.set(x,y,to.z+.6).project(this.camera);return[(v.x*.5+.5)*this.w,(-v.y*.5+.5)*this.h];};
+  const zero=at(0,to.y)[0],unit=at(1,to.y)[0]-zero,side=Math.sign(to.x),edge=side>0?safe.x+safe.width-8:safe.x+8,limit=(edge-zero)/unit-side*(BOX.w/2+.12);
+  to.x=side>0?Math.min(to.x,limit):Math.max(to.x,limit);
+  const low=at(to.x,to.y-BOX.h/2-.1)[1]-(safe.y+safe.height-8),high=safe.y+8-at(to.x,to.y+BOX.h/2+.1)[1];to.y+=low>0?low/unit:high>0?-high/unit:0;
+ }
+ depth(i){return this.booths[i].group.position.z;}
+ // Televisions standing clearly in front of their usual place.
+ ahead(){return this.scene_(this.name).layout==='wall'?[]:this.booths.flatMap((b,i)=>{const z=b.group.position.z,r=z-b.home>.25&&this.rect(i);if(!r)return[];const m=r.w*.08;return[{box:i,z,x:r.x-m,y:r.y-m,w:r.w+2*m,h:r.h+2*m}];});}
  boxes(s,dt,covered){
   const at=this.layout(),wall=s.layout==='wall',show=!covered&&this.p.boxes>.02;
   this.booths.forEach((b,i)=>{
-   const g=b.group,to=at(i),fast=this.cut?1e6:3.4;g.visible=show;g.position.set(damp(g.position.x,to.x,fast,dt),damp(g.position.y,to.y,fast,dt),damp(g.position.z,to.z,fast,dt));g.rotation.y=damp(g.rotation.y,to.turn,fast,dt);if(!show)return;
+   const g=b.group,to=at(i),heard=!wall&&Boolean(this.states[b.id]?.voice);b.home=to.z;if(heard)this.lean(to);
+   const fast=this.cut||this.reduced?1e6:heard?7:3.4;g.visible=show;g.position.set(damp(g.position.x,to.x,fast,dt),damp(g.position.y,to.y,fast,dt),damp(g.position.z,to.z,fast,dt));g.rotation.y=damp(g.rotation.y,to.turn,fast,dt);if(!show)return;
    const st=this.states[b.id]||{},a=st.action||'waiting',visitor=i===0&&!wall&&!b.slot?.person,empty=visitor||!b.slot||this.name==='alone'||this.name==='expired';b.content.visible=!empty;if(i===0){const on=visitor&&!['alone','expired'].includes(this.name);this.samGuest.group.visible=on;if(on){const party=['countdown','complete'].includes(this.name);this.samGuest.set({mouth:party?'laugh':'speak',raise:[0,party?1:0],wave:.5,brow:.2,look:[.4,-.05]});this.samGuest.pose(this.time,this.reduced?.2:dt);}}if(b.monitor)b.monitor.visible=!empty&&Boolean(b.slot?.canvas);if(b.pixelScreen)b.pixelScreen.visible=!empty&&b.pixels;
    let light=.10,mode=0,power=0;
    if(this.name==='lobby'){light=st.present?1:.86;power=st.present?1:.75;mode=2;}
@@ -185,7 +200,9 @@ export class Show{
    else if(this.name==='countdown'||this.name==='complete'){light=1;power=1;mode=1;}
    else if(this.name==='hunt'){light=Math.max(.16,st.near??.16);power=(st.near??0)>.75?.9:.05;mode=(st.near??0)>.75?2:0;if(st.focus){light=1;power=1;}}
    else if(this.name==='recap'){light=st.dark?.2:1;power=st.dark?0:1;mode=2;}
-   else if(wall){light={waiting:.40,unmute:.78,wave:1,queued:.72,bye:1,leave:.56}[a]??.4;if(b.id==='you')light=.92;power={bye:1,wave:.35,unmute:.15,leave:.28,queued:.12}[a]??0;if(b.id==='you')power=.35;mode=a==='bye'?1:0;if(st.crashed){light=.3+.6*(Math.sin(this.time*31)>.2?1:0);power=light>.5?1:0;}}
+   else if(wall){light={waiting:.40,unmute:.78,wave:1,queued:.72,bye:1,leave:.56}[a]??.4;if(b.id==='you')light=.92;power={bye:1,wave:.35,unmute:.15,leave:.28,queued:.12}[a]??0;if(b.id==='you')power=.35;mode=a==='bye'?1:0;if(a==='bye'&&st.voice===null){light=.8;power=.3;mode=0;}if(st.crashed){light=.3+.6*(Math.sin(this.time*31)>.2?1:0);power=light>.5?1:0;}}
+   // Whoever is heard gets the bright television.
+   if(st.voice){light=1;power=1;mode=1;}
    if(empty&&!visitor)light=this.name==='expired'?.25:.14;if(visitor&&this.name==='lobby'){light=1;power=1;}
    b.want=light;b.done=Boolean(st.done)&&wall&&this.name!=='recap';b.bulbs.set({mode,power:damp(b.bulbs.uniforms.uPower.value,power,9,dt)});b.update(dt);
    if(!empty&&b.slot)this.act(b,st,a,dt);
@@ -211,7 +228,12 @@ export class Show{
   if(role==='lunch'){n.mouth=a==='bye'?'speak':'chew';n.raise=[0,0];if(['wave'].includes(a))n.raise=[0,1];b.bread.position.set(-.62,-1.12+(this.reduced?0:Math.sin(this.time*4.5)*.03),1.22);b.bread.rotation.set(-.25,.35,.3);if(this.name==='hunt'){b.bread.position.set(-.40,-.86+Math.sin(this.time*9)*.03,1.24);n.brow=.4;}}
   if(role==='frozen'){Object.assign(n,{frozen:true,mouth:'o',lid:.46,raise:[0,a==='waiting'?0:1],wave:0,puppet:.25});if(!b.settled){for(let k=0;k<30;k++)c.pose(1,.05);b.settled=true;}}
   if(this.name==='hunt'&&role!=='lunch'&&role!=='frozen'){n.raise=[0,0];n.mouth='rest';n.look=[Math.sin(this.time*.5+b.index*2)*.6,0];n.brow=.3;if(role==='enthusiast')n.brow=.8;}
-  c.set({puppet:null,...n});
+  // Mouths follow the recorded line. Copies still waiting to be heard just wave,
+  // and hotel Wi-Fi freezes with its mouth open whenever a new picture arrives.
+  const v=st.voice,said=v?role==='echo'&&v.t>1.3?0:role==='wifi'?.85:v.level:null;
+  if(v){n.mouth='speak';if(role==='frozen'&&v.t<1.45)Object.assign(n,{frozen:false,puppet:null,lid:.1,raise:[0,0]});if(role==='last'){n.raise=[0,1];n.wave=.7;n.lid=.12;}}
+  else if(v===null&&n.mouth==='speak'&&role!=='muted')n.mouth=role==='lunch'?'chew':'rest';
+  c.set({puppet:null,...n,level:said});
   if(st.crashed)c.group.rotation.z=damp(c.group.rotation.z,-.5,8,dt);else c.group.rotation.z=damp(c.group.rotation.z,0,8,dt);
   if(b.pixels){
    // Hotel Wi-Fi: a new picture only when Inngest's throttle releases one.
@@ -220,7 +242,7 @@ export class Show{
    return;
   }
   const slow=role==='last'?.55:role==='enthusiast'?1.35:1;c.pose(this.time*slow,this.reduced?.2:dt);
-  if(b.echoes)b.echoes.forEach((e,i)=>{const since=st.echoAt?(Date.now()-st.echoAt)/1000-i-.6:-1,on=since>0&&since<1.1||party;e.set({...n,raise:on?[0,1]:[0,0],mouth:on?'speak':'rest'});e.pose(this.time-i*.4,this.reduced?.2:dt);});
+  if(b.echoes)b.echoes.forEach((e,i)=>{const since=v?v.t-1.18*(i+1):v===undefined&&st.echoAt?(Date.now()-st.echoAt)/1000-i-.6:-1,on=since>0&&since<1.3||party&&!v;e.set({...n,raise:on?[0,1]:[0,0],mouth:on?'speak':'rest',level:v&&on?Math.min(1,v.level*(i?4:2)):null});e.pose(this.time-i*.4,this.reduced?.2:dt);});
  }
  people(dt){
   const t=this.time,still=this.reduced?.2:dt;
