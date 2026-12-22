@@ -55,8 +55,8 @@ The team-recorded human MP3s have not been supplied. `public/voices/README.md`
 lists the required filenames. Mic-off playback stays silent with captions
 until those files exist. Optional microphone playback is fully local.
 
-Sam uses the user-supplied Eel Slap sprite footage, with attribution in
-`public/sam/README.md`. It is not a newly filmed teammate.
+Sam is an original 3D character. The agenda on his television is painted in
+`src/sam.js`, and each new total is one durable step. No footage is used.
 
 Camera/model tests use synthetic media. Real-person gesture calibration and
 the precise half-blink/jaw-open selection still need a human camera check.

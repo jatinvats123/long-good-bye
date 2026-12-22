@@ -1,11 +1,16 @@
-import { PARTICIPANTS,ROOM_TILE_CAP } from '/shared.js';
+import { PRIMITIVES,ROOM_TILE_CAP } from '/shared.js';
 import { Live } from './live.js';
 import { drawPortrait } from './portrait.js';
-import { openingMarkup,bindOpening } from './opening.js';
-const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import { Buzzer } from './buzzer.js';
+import { drawPhotoStrip } from './photos.js';
+import { icon } from './icons.js';
+import { esc,wall,wings,alone,madeFor } from './wall.js';
+const $=s=>document.querySelector(s);
+const count=(n,one,many)=>n+' '+(n===1?one:many);
+const put=(el,html)=>{if(el&&el.html!==html){el.html=html;el.innerHTML=html;return true;}};
 
 export class Room{
- constructor({camera,sound,sam,error,onState,privateMeeting}){Object.assign(this,{camera,sound,sam,error,onState,privateMeeting});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';}
+ constructor({camera,sound,sam,theatre,error,onState,privateMeeting,record,scene,say}){Object.assign(this,{camera,sound,sam,theatre,error,onState,privateMeeting,record,scene,say});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';}
  headers(){return{'Content-Type':'application/json','X-Person-Id':this.session.person,'X-Room-Token':this.session.token,'X-Join-Request':this.session.requestId};}
  async api(path,body){const r=await fetch('/api/rooms'+path,{method:body?'POST':'GET',headers:this.session?this.headers():{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Room unavailable.');return j;}
  async join(){
@@ -23,7 +28,7 @@ export class Room{
   }
   if(navigator.locks&&!this.releaseLock)await takeLock(this.session.person);
   this.waiting=true;this.render();let initial=this.session.subscription;
-  this.live=new Live({token:async()=>{if(initial){const t=initial;initial=null;return t;}return this.api('/'+this.session.room+'/subscription',{});},snapshot:()=>this.snapshot(),message:m=>this.message(m),status:t=>{$('#connection').textContent=t;}});this.live.start();
+  this.live=new Live({token:async()=>{if(initial){const t=initial;initial=null;return t;}return this.api('/'+this.session.room+'/subscription',{});},snapshot:()=>this.snapshot(),message:m=>this.message(m),status:t=>{const live=t.startsWith('Connected');$('#connection').textContent=live?'Connected to Inngest Realtime':t;$('#connection').classList.toggle('is-live',live);}});this.live.start();
   clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>{if(!this.waiting)this.action('heartbeat');},20000);
  }
  async snapshot(){const result=await this.api('/'+this.session.room);if(!this.active)return;this.waiting=result.status!=='admitted';if(result.status==='rejected'){this.reject();return;}if(result.status==='expired'){this.live?.stop();this.releaseLock?.();this.releaseLock=null;sessionStorage.removeItem('goodbye-room');this.session=null;this.portraitSent=false;await this.join();return;}this.state=result.state;this.pending.clear();this.changed();if(!this.waiting&&!this.portraitSent){this.portraitSent=true;await this.action('portrait',{portrait:this.camera.portrait.value});}}
@@ -36,16 +41,19 @@ export class Room{
  reject(){this.waiting=true;this.rejected=true;clearInterval(this.heartbeat);this.live?.stop();sessionStorage.removeItem('goodbye-room');this.render();}
  async action(action,data={}){
   if(!this.session||this.waiting)return;
-  try{if(action==='wave'){this.camera.capture();data.wave=this.camera.portrait.wave;}
+  try{if(action==='wave'){this.camera.capture();this.theatre.wave();data.wave=this.camera.portrait.wave;}
    await this.api('/'+this.session.room+'/action',{action,requestId:crypto.randomUUID(),...(this.state?.round?{roundId:this.state.round.id}:{}),...data});if(action==='wave')this.waveSent=this.state.round.id;
   }catch(e){this.error(e.message);}
  }
  async leave(){
-  await this.sound.enable();this.updateSound();
-  if(!this.camera.active){await this.camera.portrait.edit();await this.action('portrait',{portrait:this.camera.portrait.value});}
-  await this.action('leave');
+  Buzzer.set({id:'room-leave',lines:['Trying','to leave'],locked:true});this.leaving=true;
+  try{
+   await this.sound.enable();this.soundUI?.();
+   if(!this.camera.active)await this.changeFace();
+   await this.action('leave');
+  }finally{this.leaving=false;this.render();}
  }
- updateSound(){const b=$('#sound-toggle');b.setAttribute('aria-label',this.sound.enabled?'Mute sound':'Turn sound on');b.setAttribute('aria-pressed',String(this.sound.enabled));b.classList.toggle('enabled',this.sound.enabled);b.title=this.sound.enabled?'Mute sound':'Turn sound on';}
+ async changeFace(){await this.camera.portrait.edit();this.theatre.apply();await this.action('portrait',{portrait:this.camera.portrait.value});}
  changed(){
   const s=this.state;if(!s){this.render();return;}
   this.onState(s);this.camera.setPhase(s.phase);this.sound.sync({tileStates:s.copies,phase:s.phase,createdAt:s.startedAt||Date.now()});
@@ -56,61 +64,96 @@ export class Room{
   }this.lastPhase=s.phase;
   this.render();
  }
+ keys(){return '<button id="room-camera" class="key" aria-pressed="'+this.camera.active+'">'+icon('camera')+'<span>'+(this.camera.active?'Camera on':'Use my camera')+'</span></button><button id="record-bye" class="key">'+icon('mic')+'<span>Record my bye</span></button><p class="key-links"><button id="room-draw">Change my face</button><button id="room-link">Copy join link</button><button id="private-room">Private meeting</button></p><p id="mode-label" class="fine">'+(this.camera.active?'Camera on. Other people only see your drawing.':'Camera and mic are optional.')+'</p>';}
+ bind(){
+  const on=(id,call)=>{const b=$('#'+id);if(b)b.onclick=()=>Promise.resolve(call(b)).catch(e=>this.error(e.message));};
+  on('room-camera',async b=>{b.disabled=true;if(this.camera.active)this.camera.stop();else await this.camera.start();this.refresh();});
+  on('record-bye',()=>this.record());on('room-minutes',()=>this.downloadMinutes());on('room-photo',()=>this.photo());on('room-draw',()=>this.changeFace());on('private-room',()=>this.privateMeeting());
+  on('room-link',async b=>{await navigator.clipboard.writeText(location.origin+'/room/'+this.state.code);b.textContent='Link copied';setTimeout(()=>{b.textContent='Copy join link';},2500);});
+ }
+ people(shown,overflow){return '<div class="humans"><h3>Real people here</h3><div class="presence-grid">'+shown.map(m=>'<article class="human" data-person="'+esc(m.id)+'"><canvas width="160" height="100" aria-label="'+esc(m.name)+'"></canvas><strong>'+(m.id===this.session.person?'You':esc(m.name)+(m.ghost?' (ghost)':''))+'</strong><span class="person-action"></span></article>').join('')+'</div>'+(overflow>0?'<p class="fine">And '+overflow+' more trying to leave.</p>':'')+'</div>';}
+ // The room waits in its wave phase until everybody has waved. Once yours is
+ // in, you watch your own eleven copies take their turns.
+ looking(s){return s.phase==='wave'&&(this.waveSent===s.round?.id||s.round?.timeouts.includes(this.session.person))?'goodbyes':s.phase;}
+ refresh(){this.theatre.apply();this.keysHtml='';this.render();}
  render(){
-  const stage=$('#stage'),controls=$('#controls'),s=this.state;
-  if(this.waiting){document.body.dataset.phase='lobby';stage.className='stage opening-stage';stage.innerHTML=openingMarkup({room:true,camera:this.camera.active,waiting:!this.rejected,rejected:this.rejected});controls.innerHTML='';$('#private-room').onclick=this.privateMeeting;return;}
-  if(!s)return;const phase=s.phase,members=Object.values(s.members),people=s.people??members.filter(m=>!m.ghost).length,hasCopies=!['lobby','host','complete'].includes(phase),cap=ROOM_TILE_CAP-(hasCopies?12:0)-(phase==='spotlight'?1:0),shown=members.slice(0,cap),overflow=Math.max(0,people-cap);
-  $('#participant-count').textContent=people+' people';$('.meeting-id').textContent=s.title;
-  $('#mode-label').textContent=this.camera.active?'CAMERA LOCAL · OTHERS SEE YOUR DRAWING':'YOUR DRAWING · CAMERA & MIC OPTIONAL';
-  $('#human-counter').textContent=people+' people in the room · '+s.stats.fannedOut+' goodbyes fanned out · '+s.stats.batches+' batches written · '+s.stats.cancelled+' exits cancelled';
-  $('#meeting-status').textContent=phase==='lobby'?'EVERYONE IS IN THE SAME MEETING.':phase==='spotlight'?s.spotlight.name+' raised their hand. Go ahead.':phase==='complete'?'EVERYONE LEFT THE MEETING.':'A ROOM-WIDE GOODBYE IS IN PROGRESS.';
-  const signature=[phase,this.waiting,shown.map(m=>m.id).join(','),s.round?.id,s.notes?.source,overflow].join('|');
+  const stage=$('#stage'),panel=$('#panel'),controls=$('#controls'),s=this.state,controlsTo=html=>{if(this.keysHtml!==html){this.keysHtml=html;controls.innerHTML=html;this.bind();}};
+  if(this.waiting){
+   this.scene('lobby');$('#human-counter').textContent='';
+   stage.innerHTML=this.rejected?'<div class="notice-card" role="alert"><h2>One you per meeting.</h2><p>Your other tab is already in this meeting. Please use that tab.</p></div>':wings()+alone();panel.innerHTML='';
+   controlsTo('<p class="key-links"><button id="private-room">Private meeting</button></p>');
+   Buzzer.set(this.rejected?{id:'room-leave',lines:['Seat','taken'],locked:true}:{id:'room-leave',lines:['Finding','your seat'],locked:true});
+   this.say('One meeting. Twelve versions of you. Just try to leave.');return;
+  }
+  if(!s)return;const phase=this.looking(s),me=this.session.person,members=Object.values(s.members),people=s.people??members.filter(m=>!m.ghost).length,hasCopies=!['lobby','host','complete'].includes(phase),cap=ROOM_TILE_CAP-(hasCopies?12:0)-(phase==='spotlight'?1:0),shown=members.slice(0,cap),overflow=Math.max(0,people-cap),others=members.filter(m=>m.id!==me);
+  const floor=phase==='spotlight'&&s.spotlight.id!==me?s.members[s.spotlight.id]?.portrait||s.spotlight.portrait||{avatar:{}}:null;
+  this.scene(phase,{tiles:s.copies||{},samFrame:s.samFrame||0,deadline:phase==='countdown'?s.exitDeadline:0,people:phase==='lobby'?[null,...others.slice(0,11)]:null,floor});
+  $('#participant-count').textContent=count(people,'person','people');$('.meeting-id').textContent=s.title;
+  $('#human-counter').textContent=phase==='lobby'?(people>1?count(people-1,'other person is','other people are')+' stuck in here with you.':'You are the first one here.')+(s.stats.fannedOut?' '+s.stats.fannedOut+' goodbyes said so far.':''):'';
+  const signature=[phase,phase==='lobby'?others.slice(0,11).map(m=>m.id+m.ghost).join():shown.map(m=>m.id).join(),s.round?.id,s.notes?.source,overflow,s.spotlight?.id].join('|');
   if(signature!==this.lastRender){
-   this.lastRender=signature;stage.className='stage room-stage';
-   const presence='<div class="presence-grid">'+shown.map(m=>'<article class="tile joined presence-tile" data-person="'+m.id+'"><canvas width="320" height="200" aria-label="'+esc(m.name)+' drawing"></canvas><div class="tile-tag">'+esc(m.name)+(m.ghost?' · GHOST':m.id===this.session.person?' · YOU':'')+'</div><div class="person-action"></div></article>').join('')+'</div>'+(overflow>0?'<p class="room-overflow">+'+overflow+' more trying to leave</p>':'');
-   if(phase==='lobby'){
-    stage.className='stage opening-stage';
-    stage.innerHTML=openingMarkup({room:true,camera:this.camera.active})+'<details class="opening-presence" '+(shown.length>1?'open':'')+'><summary><span class="opening-dot"></span> '+people+' '+(people===1?'person':'people')+' in this meeting <span>See who’s still here ↓</span></summary>'+presence+'</details>';
-    $('#room-draw').onclick=async()=>{await this.camera.portrait.edit();await this.action('portrait',{portrait:this.camera.portrait.value});};$('#room-link').onclick=async()=>{await navigator.clipboard.writeText(location.origin+'/room/'+s.code);$('#room-link').textContent='Join link copied';};$('#private-room').onclick=this.privateMeeting;
-   }else if(phase==='complete'){
-    stage.innerHTML='<div class="room-ending"><span class="eyebrow">EVERYONE LEFT</span><h2>This meeting could<br>have been <em>an event.</em></h2><p id="room-notes-status">'+(s.notes?(s.notes.source==='ai'?'AI':'Scripted fallback')+' · whole-room minutes':'Notetaker is finishing…')+'</p><button id="room-minutes" '+(!s.notes?'disabled':'')+'>Download the room minutes ↓</button><button id="room-photo">Download your local photo strip ↓</button><p>Leave your ghost behind?</p><p class="panel-hint">Only your drawing and wave path. Kept for 24 hours.</p><button id="ghost-yes">Yes, leave my ghost</button><button id="room-again">One more quick sync</button><a href="/?private=1">Private meeting</a></div>';
-    $('#room-minutes').onclick=()=>this.downloadMinutes();$('#room-photo').onclick=()=>this.photo();$('#ghost-yes').onclick=async()=>{await this.action('ghost');$('#ghost-yes').textContent='Ghost saved. Thank you.';$('#ghost-yes').disabled=true;};$('#room-again').onclick=()=>this.action('leave');
+   const entering=this.lastRender.split('|')[0]!==phase;this.lastRender=signature;
+   if(entering&&['host','wave','countdown'].includes(phase))this.sound.play('curtain');if(entering&&phase==='spotlight')this.sound.play('interrupt');if(entering&&phase==='complete')this.sound.play('win');
+   const flat=alone(floor?s.spotlight.name:'You'),grid=['goodbyes','mic-hunt','wrap'].includes(phase);
+   if(phase==='lobby')stage.innerHTML=wings(['',...others.slice(0,11).map(m=>m.name+(m.ghost?' (ghost)':''))])+flat;
+   else if(phase==='host')stage.innerHTML='<div class="flat-sam"><canvas data-sam width="640" height="480" aria-hidden="true"></canvas></div>';
+   else if(grid){if(!stage.querySelector('[data-copy]'))stage.innerHTML=wall({attr:'data-copy',joined:true});}
+   else stage.innerHTML=(phase==='spotlight'?'':wings())+flat;
+   const heading={host:'Sam is wrapping up',wave:'Wave goodbye to the whole room',goodbyes:'Everyone wants to say goodbye',countdown:'',spotlight:floor?'Nobody is leaving yet':'The floor is yours'}[phase]??'One last goodbye';
+   if(phase==='lobby')panel.innerHTML='';
+   else if(phase==='complete'){
+    panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2><p class="lead">Everyone left the meeting.</p><div class="score"><div><strong>'+people+'</strong><span>'+(people===1?'person':'people')+' set free</span></div><div><strong>'+s.stats.fannedOut+'</strong><span>goodbyes fanned out</span></div><div><strong>'+s.stats.cancelled+'</strong><span>'+(s.stats.cancelled===1?'exit':'exits')+' cancelled</span></div></div><p id="room-notes-status" class="fine">'+(s.notes?'Minutes written by the '+(s.notes.source==='ai'?'AI notetaker.':'scripted notetaker.'):'The notetaker is finishing.')+'</p><div class="prize"><h3>Leave your ghost behind?</h3><p>Only your drawing and your wave stay here, for 24 hours.</p><button id="ghost-yes" class="key">'+icon('ghost')+'<span>Leave my ghost</span></button></div>';
+    $('#ghost-yes').onclick=async()=>{await this.action('ghost');$('#ghost-yes span').textContent='Ghost saved. Thank you.';$('#ghost-yes').disabled=true;};
    }else{
-    const spotlight=phase==='spotlight'?'<div class="room-spotlight"><article class="spotlight-person" data-person="'+s.spotlight.id+'"><canvas width="640" height="400" aria-label="'+esc(s.spotlight.name)+' has the floor"></canvas><span class="spotlight-person-name">'+esc(s.spotlight.name)+'</span><span class="person-action"></span><span class="spotlight-hand" aria-hidden="true">✋</span></article><div class="room-spotlight-copy"><span class="spotlight-kicker">EXIT CANCELLED · HAND RAISED</span><h2>Oh.<br>You have<br><em>the floor.</em></h2><p>We’re all listening.</p></div></div>':'';
-    stage.innerHTML='<div class="room-intro"><div><span class="small-tag">'+esc(s.title)+'</span><h2>'+(phase==='host'?'Sam is wrapping up.':'One last goodbye.')+'</h2><p>Visitors see drawings. Your camera and voice stay in this browser.</p></div><div class="room-actions"><button id="room-draw">Draw / change my face</button><button id="room-link">Copy join link</button><button id="private-room">Private meeting</button></div></div>'+(phase==='host'?'<div class="sam-host"><canvas width="640" height="400" data-sam></canvas><span>Sam · Eel Slap host reaction</span></div>':'')+spotlight+'<p id="room-prompt" role="status"></p>'+(hasCopies?'<details class="local-copies" open><summary>Your eleven copies <span>Only you can see these</span></summary><div class="video-grid">'+[{id:'you',name:'You · the original'},...PARTICIPANTS].map(p=>'<article class="tile joined local-copy" data-copy="'+p.id+'"><canvas width="320" height="200"></canvas><div class="tile-top"><span class="tile-tag">'+esc(p.label||'THE ORIGINAL')+'</span>'+(p.id==='muted'?'<span class="copy-mic-off" aria-label="Microphone off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 9v3a3 3 0 0 0 6 0 M9 5V4a3 3 0 0 1 6 0v5 M5 10v2a7 7 0 0 0 12 5 M12 19v4 M8 23h8 M3 3l18 18"/></svg></span>':'')+'</div><div class="tile-bottom">'+esc(p.name)+'</div></article>').join('')+'</div></details>':'')+'<div class="presence-heading">The actual humans <span>Drawings, waves & good intentions</span></div>'+presence;
-    $('#room-draw').onclick=async()=>{await this.camera.portrait.edit();await this.action('portrait',{portrait:this.camera.portrait.value});};$('#room-link').onclick=async()=>{await navigator.clipboard.writeText(location.origin+'/room/'+s.code);$('#room-link').textContent='Join link copied';};$('#private-room').onclick=this.privateMeeting;
+    panel.innerHTML=(heading?'<h2>'+heading+'</h2>':'')+'<p id="room-prompt" role="status"></p>'+(grid?'<div class="ticker" id="ticker"><span>Inngest is running</span><p></p></div>':'')+(phase==='countdown'?'':this.people(shown,overflow));
    }
   }
-  if(phase==='lobby')controls.innerHTML='<button id="room-camera" class="control-button">'+(this.camera.active?'Turn camera off':'Use my camera')+'</button><button id="room-leave" class="leave-button">Leave meeting</button>';
-  else if(phase==='wave')controls.innerHTML='<button id="room-wave" class="primary-button">Wave goodbye · W / Space</button><button id="room-raise" disabled>Raise hand · H</button>';
-  else if(phase==='countdown')controls.innerHTML='<button id="room-raise" class="primary-button">Raise hand · H</button>';
-  else if(phase==='spotlight')controls.innerHTML=s.spotlight.id===this.session.person?'<button id="room-decline" class="primary-button">I have nothing to add</button>':'<span>'+esc(s.spotlight.name)+' has the floor.</span>';
-  else controls.innerHTML='<span>'+(phase==='complete'?'CALL ENDED':'Goodbyes are in the queue…')+'</span>';
-  if($('#room-camera'))$('#room-camera').onclick=async()=>{if(this.camera.active)this.camera.stop();else await this.camera.start();this.render();};
-  if($('#room-leave'))$('#room-leave').onclick=()=>this.leave().catch(e=>this.error(e.message));
-  if(phase==='lobby')bindOpening(stage,{leave:()=>this.leave(),camera:async()=>{if(this.camera.active)this.camera.stop();else await this.camera.start();this.render();},record:()=>$('#record-voice').click(),getCamera:()=>this.camera.active,error:this.error});
-  if($('#room-wave'))$('#room-wave').onclick=()=>this.action('wave');if($('#room-raise'))$('#room-raise').onclick=()=>this.action('raise');if($('#room-decline'))$('#room-decline').onclick=()=>this.action('decline');
-  const timeout=s.round?.timeouts.includes(this.session.person),prompt=$('#room-prompt');
-  if(prompt)prompt.textContent=phase==='spotlight'?s.spotlight.name+' raised their hand. Go ahead.':phase==='countdown'?'Leaving together. Any hand can cancel everyone’s exit.':timeout?'Everyone left without you. Your wave timed out.':phase==='wave'?(this.waveSent===s.round?.id?'Your wave is in. Waiting for everyone…':'Someone clicked Leave. Wave goodbye to the whole room.'):'A quick sync. Surely.';
-  $('#caption').textContent=this.sound.hold?'Your exit is important to us.':prompt?.textContent||'This meeting could have been an event.';
-  for(const m of shown){const tile=stage.querySelector('[data-person="'+m.id+'"]');if(tile){tile.classList.toggle('speaking',m.action==='bye');tile.querySelector('.person-action').textContent=m.ghost?'Ghost · saved wave':m.action==='bye'?'Bye!':m.action==='queued'?'Waiting for a speaking slot':m.action==='wave'?'Waving':'';}}
-  $('#speaking-queue').innerHTML=members.filter(m=>['bye','queued'].includes(m.action)).slice(0,12).map(m=>'<li><span>'+(m.action==='bye'?'Speaking':'Queued')+'</span>'+esc(m.name)+'</li>').join('')||'<li>The actual room queue appears here.</li>';
-  $('#chat-burst').innerHTML=s.chat.map(m=>'<p>'+esc(m.name)+': Bye! <small>batched</small></p>').join('');
-  const seen=new Set(s.primitives||s.trace.map(t=>t.primitive));$('#live-primitive-count').textContent=seen.size+' / 12 fired';const latest=s.trace.at(-1);$('#live-operation').textContent=latest?.message||'Connected to the shared room.';
+  if(phase==='lobby')controlsTo(this.keys());
+  else if(phase==='countdown')controlsTo('<p class="countdown-note">Everyone leaves in <strong id="exit-seconds">6</strong></p><p class="fine">Keyboard: <kbd>H</kbd> to raise your hand</p>');
+  else if(phase==='wave')controlsTo('<p class="fine">Keyboard: <kbd>W</kbd> or <kbd>Space</kbd></p>');
+  else if(phase==='complete')controlsTo('<div class="key-pair"><button id="room-photo" class="key" aria-label="Download your photo strip">'+icon('film')+'<span>Photo strip</span></button><button id="room-minutes" class="key" aria-label="Download the room minutes" '+(s.notes?'':'disabled')+'>'+icon('minutes')+'<span>Minutes</span></button></div><p class="key-links"><a href="/?private=1">Private meeting</a></p>'+madeFor());
+  else controlsTo('');
+  if(!this.leaving)Buzzer.set(phase==='lobby'?{id:'room-leave',lines:['Leave','meeting'],call:true,press:()=>this.leave().catch(e=>this.error(e.message))}:
+   phase==='wave'?{id:'room-wave',lines:['Wave','goodbye'],call:true,press:()=>this.action('wave').then(()=>this.render())}:
+   phase==='countdown'?{id:'room-raise',lines:['Raise','hand'],press:()=>this.action('raise')}:
+   phase==='spotlight'&&!floor?{id:'room-decline',lines:['I have','nothing','to add'],label:'I have nothing to add',call:true,press:()=>this.action('decline')}:
+   phase==='complete'?{id:'room-again',lines:['One more','quick sync?'],label:'One more quick sync?',press:()=>this.action('leave')}:
+   {id:'wait-button',lines:phase==='spotlight'?['Please','listen']:['Not yet'],locked:true});
+  const timeout=s.round?.timeouts.includes(me),prompt=$('#room-prompt');
+  const line=phase==='spotlight'?s.spotlight.name+' raised their hand. Go ahead.':phase==='countdown'?'Leaving together. Any raised hand stops everyone.':phase==='host'?'Someone pressed Leave. The host just needs one second.':timeout?'Everyone left without you. Your wave timed out.':phase==='wave'?'Someone pressed Leave. Now the whole room has to wave.':s.phase==='wave'?'Your wave is in. Waiting for everyone else.':'Eleven copies of each person are saying goodbye. Only you can see yours.';
+  if(prompt&&prompt.textContent!==line)prompt.textContent=line;
+  this.say(this.sound.hold&&hasCopies?'Your exit is important to us. Please hold.':phase==='lobby'?'One meeting. Twelve versions of you. Just try to leave.':phase==='complete'?'This meeting could have been an event.':line);
+  for(const m of shown){const el=panel.querySelector('[data-person="'+CSS.escape(m.id)+'"]');if(el){el.classList.toggle('speaking',m.action==='bye');const text=m.action==='bye'?'Bye!':m.action==='queued'?'In the queue':m.action==='wave'?'Waving':'',a=el.querySelector('.person-action');if(a.textContent!==text)a.textContent=text;}}
+  put($('#speaking-queue'),members.filter(m=>['bye','queued'].includes(m.action)).slice(0,12).map(m=>'<li><span>'+(m.action==='bye'?'Speaking':'Queued')+'</span>'+esc(m.name)+'</li>').join('')||'<li class="empty-queue">Nobody is waiting to speak right now.</li>');
+  put($('#chat-burst'),s.chat.map(m=>'<p>'+esc(m.name)+': Bye! <small>batched</small></p>').join('')||'<p>The chat has not caught up yet.</p>');
+  const seen=new Set(s.primitives||s.trace.map(t=>t.primitive)),latest=s.trace.at(-1);$('#live-primitive-count').textContent=seen.size+' / 12 fired';$('#live-operation').textContent=latest?.message||'Connected to the shared room.';
+  const tick=$('#ticker p');if(tick&&latest)put(tick,'<b>'+esc(PRIMITIVES[(latest.primitive||1)-1]?.[0])+'</b> '+esc(latest.message));
   $('#watch-mode').disabled=$('#fast-forward').disabled=true;document.querySelectorAll('[data-sabotage]').forEach(b=>b.disabled=true);
  }
  animate(){
-  if(!this.active)return;
-  document.querySelectorAll('[data-opening-self]').forEach(c=>this.camera.draw(c,0,true));
-  if(!this.state)return;const s=this.state;
-  document.querySelectorAll('[data-person] canvas').forEach(c=>{const m=s.members[c.parentElement.dataset.person];if(m)drawPortrait(c.getContext('2d'),m.portrait,c.width,c.height,'',m.action==='wave'||m.ghost?m.wave:null,Date.now()-(m.actionAt||s.createdAt));});
-  document.querySelectorAll('[data-copy] canvas').forEach((c,i)=>{const id=c.parentElement.dataset.copy;this.camera.draw(c,i,id==='you',s.copies[id],id);c.parentElement.dataset.action=s.copies[id]?.action||'waiting';if(id==='wifi'){let badge=c.parentElement.querySelector('.frame-token');if(!badge){badge=document.createElement('span');badge.className='frame-token';c.parentElement.append(badge);}badge.textContent='Frame '+(s.copies.wifi?.frameToken??'—');}});
-  document.querySelectorAll('[data-sam]').forEach(c=>this.sam.draw(c,s.samFrame||0,s.samAt||0));
+  if(!this.active||!this.state)return;const s=this.state,now=performance.now();
+  if(!this.theatre.show){
+   document.querySelectorAll('[data-copy] canvas').forEach((c,i)=>{const id=c.closest('[data-copy]').dataset.copy;this.camera.draw(c,i,id==='you',s.copies[id],id);});
+   document.querySelectorAll('.flat-you canvas').forEach(c=>{const floor=this.theatre.floor;if(floor)drawPortrait(c.getContext('2d'),floor,c.width,c.height);else this.camera.draw(c,0,true);});
+   document.querySelectorAll('[data-sam]').forEach(c=>this.sam.draw(c,s.samFrame||0));
+  }
+  if(now-(this.painted||0)<80)return;this.painted=now;
+  document.querySelectorAll('[data-copy]').forEach(tile=>{
+   const id=tile.dataset.copy,t=s.copies[id]||{};tile.dataset.action=t.action||'waiting';tile.classList.toggle('speaking',t.action==='bye');tile.classList.toggle('run-active',t.action==='bye'||t.action==='wave');
+   const line=t.action==='bye'?t.line||'Bye!':'',bubble=tile.querySelector('.tile-bubble');if(bubble.textContent!==line)bubble.textContent=line;
+   if(id==='wifi'&&Number.isInteger(t.frameToken))put(tile.querySelector('.tile-tech'),'<b>Throttling, frame '+t.frameToken+'</b>');
+  });
+  document.querySelectorAll('.human canvas').forEach(c=>{const m=s.members[c.parentElement.dataset.person];if(m)drawPortrait(c.getContext('2d'),m.portrait,c.width,c.height,'',m.action==='wave'||m.ghost?m.wave:null,Date.now()-(m.actionAt||s.createdAt));});
+  const left=$('#exit-seconds');if(left&&s.phase==='countdown'){const n=String(Math.max(1,Math.ceil(((s.exitDeadline||Date.now())-Date.now())/1000)));if(left.textContent!==n){left.textContent=n;this.sound.play('tick');}}
  }
  async downloadMinutes(){try{const r=await fetch('/api/rooms/'+this.session.room+'/minutes',{headers:this.headers()});if(!r.ok)throw Error('The notetaker is still finishing.');this.save(await r.blob(),'room-meeting-minutes.txt');await this.action('download');}catch(e){this.error(e.message);}}
  async photo(){
   const restored={};try{const saved=JSON.parse(sessionStorage.getItem('room-photos-'+this.state.round.id)||'{}');for(const[k,src]of Object.entries(saved)){const img=new Image();img.src=src;await img.decode();restored[k]=img;}}catch{}
-  const canvas=document.createElement('canvas');canvas.width=680;canvas.height=510;const ctx=canvas.getContext('2d');ctx.fillStyle='#f4f3ed';ctx.fillRect(0,0,680,510);ctx.fillStyle='#29362f';ctx.font='24px Georgia';ctx.fillText('The Long Goodbye',20,32);['idle','awkward','away','wave'].forEach((name,i)=>{const x=20+(i%2)*330,y=50+Math.floor(i/2)*225,frame=this.savedMoments?.[name]||restored[name]||this.camera.moments[name]?.[0]?.canvas;if(frame)ctx.drawImage(frame,x,y,310,194);else{ctx.save();ctx.translate(x,y);drawPortrait(ctx,this.camera.portrait.value,310,194);ctx.restore();}ctx.fillStyle='#29362f';ctx.font='13px Arial';ctx.fillText(['Trying to leave','Still here','One quick thing','Finally free'][i],x,y+211);});canvas.toBlob(b=>b&&this.save(b,'the-long-goodbye-photo-strip.png'),'image/png');
+  const captions=['Trying to leave','Still here','One quick thing','Finally free'],shots=['idle','awkward','away','wave'].map((name,i)=>{
+   let image=this.savedMoments?.[name]||restored[name]||this.camera.moments[name]?.[0]?.canvas;
+   if(!image){image=document.createElement('canvas');image.width=640;image.height=400;drawPortrait(image.getContext('2d'),this.camera.portrait.value,640,400);}
+   return{image,caption:captions[i]};});
+  (await drawPhotoStrip(shots,'Made on this device')).toBlob(b=>b&&this.save(b,'the-long-goodbye-photo-strip.png'),'image/png');
  }
  save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
  stop(){this.active=false;this.live?.stop();this.releaseLock?.();this.releaseLock=null;clearTimeout(this.gapTimer);clearInterval(this.heartbeat);}

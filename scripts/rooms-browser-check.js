@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir,writeFile } from 'node:fs/promises';
-const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined),browser=await chromium.launch({...(channel?{channel}:{}),headless:true}),a=await browser.newContext(),b=await browser.newContext(),one=await a.newPage(),two=await b.newPage(),errors=[],posts=[];
+const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined),browser=await chromium.launch({...(channel?{channel}:{}),headless:true,args:process.platform==='win32'?['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']:[]}),a=await browser.newContext(),b=await browser.newContext(),one=await a.newPage(),two=await b.newPage(),errors=[],posts=[];
 for(const p of[one,two]){p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/api/rooms'))posts.push(r.postData()||'');});}
 const base=process.env.TEST_BASE||'http://127.0.0.1:3001',url=base+'/room/browser-'+randomUUID();
 async function phase(page,value){await page.waitForFunction(value=>document.body.dataset.phase===value,value,{timeout:150000});}

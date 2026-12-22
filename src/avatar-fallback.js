@@ -1,5 +1,5 @@
 // Illustrated fallback for browsers without WebGL 2. The normal avatar path
-// uses the locally bundled 3D scene, in avatar-scene.js.
+// uses the locally bundled 3D characters, in show/stills.js.
 const portraits=new Map(),backdrops=new Map();
 const TAU=Math.PI*2;
 const number=n=>Number.isInteger(n)&&n>=0&&n<3?n:0;

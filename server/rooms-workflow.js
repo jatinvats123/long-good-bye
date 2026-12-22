@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { roomRead,roomChange,roomLog,requestRead,claimDevice,rejectRequest,kindName,liveMembers,recentGhosts,saveGhost } from './rooms-store.js';
 import { roomChannel } from './channels.js';
 import { writeMinutes } from './notetaker.js';
-import { PARTICIPANTS } from '../shared.js';
+import { PARTICIPANTS,SAM_TV } from '../shared.js';
 
 export function createRoomFunctions(inngest,{local}){
  // Room bursts checkpoint every completed step before proceeding.
@@ -48,7 +48,7 @@ export function createRoomFunctions(inngest,{local}){
   if(action==='leave'){
    const delta=await publish(step,room,'start-'+e.id,x=>{
     if(!['lobby','complete'].includes(x.phase))return;
-    const people=liveMembers(x);x.round={id:e.id,leaver:person,people:people.map(m=>m.id),done:[],ready:[],waves:{},timeouts:[],attempt:0};x.phase='host';x.startedAt=Date.now();x.notes=null;x.downloads={};x.stats.fannedOut+=people.length;
+    const people=liveMembers(x);x.round={id:e.id,leaver:person,people:people.map(m=>m.id),done:[],ready:[],waves:{},timeouts:[],attempt:0};x.phase='host';x.samFrame=0;x.startedAt=Date.now();x.notes=null;x.downloads={};x.stats.fannedOut+=people.length;
     for(const m of Object.values(x.members)){m.action='waiting';m.actionAt=Date.now();}x.copies={};x.copiesDone=null;roomLog(x,1,'Room roster checkpoint saved once.',runId);roomLog(x,9,'Goodbye fanned out to '+people.length+' real visitors.',runId);
    });
    // Only the transaction winner launches this round. Concurrent Leave clicks
@@ -109,7 +109,8 @@ export function createRoomFunctions(inngest,{local}){
   await publish(step,room,'leave-'+roundId+'-'+person,s=>{if(!roundOpen(s,roundId))return;const m=s.members[person];if(m){m.action='leave';m.actionAt=Date.now();}});
   await step.sendEvent('write-bye-in-a-batch',{id:roundId+'-chat-'+person,...send(room,'bye',{person,roundId})});
  });
- const batch=define({id:'room-batch-byes',triggers:{event:'room/bye'},batchEvents:{key:"event.data.room + ':' + event.data.roundId",maxSize:20,timeout:'1s'}},async({events,step,runId})=>{
+ // Five is the largest batch the free Inngest Cloud plan accepts. One bigger batch stops the whole app from syncing.
+ const batch=define({id:'room-batch-byes',triggers:{event:'room/bye'},batchEvents:{key:"event.data.room + ':' + event.data.roundId",maxSize:5,timeout:'1s'}},async({events,step,runId})=>{
   const {room,roundId}=events[0].data;
   const delta=await publish(step,room,'batch-'+runId,s=>{if(!roundOpen(s,roundId))return;const ids=[...new Set(events.map(e=>e.data.person))].filter(id=>!s.round.done.includes(id));if(!ids.length)return;s.round.done.push(...ids);s.chat.push(...ids.map(id=>({name:s.members[id]?.name||'Kind visitor',text:'Bye!',at:Date.now()})));s.chat=s.chat.slice(-12);s.stats.batches++;roomLog(s,11,ids.length+' real bye messages written in one batch.',runId);});
   const r=delta.patch.round;if(r&&r.done.length===r.people.length)await step.sendEvent('everyone-done',send(room,'all.done',{roundId}));
@@ -139,7 +140,7 @@ export function createRoomFunctions(inngest,{local}){
  });
  const director=define({id:'room-wide-goodbye',triggers:{event:'room/started'},retries:2},async({event:e,step,group,defer,runId})=>{
   const {room,roundId}=e.data,s=await step.run('checkpoint-roster',()=>({round:roomRead(room)?.round}));
-  for(const frame of[0,24,48,72]){await publish(step,room,'sam-'+roundId+'-'+frame,x=>{if(x.round?.id===roundId){x.samFrame=frame;x.samAt=Date.now();}});await step.sleep('sam-reaction-'+frame,'1s');}
+  for(const [i,beat] of SAM_TV.entries()){await publish(step,room,'sam-tv-'+roundId+'-'+i,x=>{if(x.round?.id!==roundId)return;x.samFrame=i;if(beat.of)roomLog(x,1,'Sam added to the agenda: '+beat.item.toLowerCase()+'. This is item 1 of '+beat.of+'.',runId);});await step.sleep('sam-tv-hold-'+i,beat.seconds*1000);}
   await publish(step,room,'wave-prompt-'+roundId,x=>{if(x.round?.id===roundId){x.phase='wave';roomLog(x,4,'Each visitor is waiting for their own wave.',runId);}});
   await step.sendEvent('one-goodbye-per-real-person',s.round.people.map(person=>({id:roundId+'-person-'+person,...send(room,'person.goodbye',{roundId,person,priority:person===s.round.leaver?100:0})})));
   await step.sendEvent('local-copy-performances',[

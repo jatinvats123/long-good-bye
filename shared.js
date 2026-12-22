@@ -1,7 +1,7 @@
 export const PARTICIPANTS = [
  {id:'muted',name:'You, but on mute',label:'STILL MUTED',line:'Ah. The button was here all along.',color:'#8976b7',kind:'muted',primitives:[1,3],priority:0},
  {id:'phone',name:'You (joined from phone)',label:'PORTRAIT MODE',line:'Byeee! Wait, am I sideways?',color:'#698b87',kind:'phone',primitives:[4],priority:0},
- {id:'wifi',name:'You on hotel Wi-Fi',label:'HOTEL WI-FI',line:'Goo— goo— goodbye.',color:'#a58a71',kind:'wifi',primitives:[7],priority:0},
+ {id:'wifi',name:'You on hotel Wi-Fi',label:'HOTEL WI-FI',line:'Goo… goo… goodbye.',color:'#a58a71',kind:'wifi',primitives:[7],priority:0},
  {id:'polite',name:'You, being polite',label:'PEOPLE PLEASER',line:'No, you hang up first.',color:'#9a8196',kind:'polite',primitives:[6],priority:0},
  {id:'lunch',name:'You, eating lunch',label:'WHO LEFT THEIR MIC ON?',line:'Great sync. Love a sync.',color:'#72899b',kind:'lunch',primitives:[8],priority:0},
  {id:'overachiever',name:'You (one quick thing)',label:'HAND RAISED',line:"I know we're over time, but…",color:'#a3945d',kind:'urgent',urgent:true,priority:120,primitives:[10]},
@@ -42,6 +42,15 @@ export const COPY_MEDIA={
  overachiever:{moment:'urgent',variation:'urgent',rate:1.3,pitch:4,delayMs:700},
  boss:{moment:'boss',variation:'boss',rate:.8,pitch:-4,delayMs:900}
 };
+// What Sam's television shows while you wait to be let go: one durable step each.
+export const SAM_TV=[
+ {seconds:2,line:'First, a word from our sponsor.'},
+ {seconds:1,of:3,item:'Say hello',line:'Only three things today.'},
+ {seconds:2,of:12,item:'Agenda review',line:'Small update. Make that twelve.'},
+ {seconds:2,of:47,item:'The next meeting',line:'Forty-seven. We can stay late.'}
+];
+export const samBeat=n=>SAM_TV[Math.min(n||0,SAM_TV.length-1)];
+export const CONTEST={name:'12 Days of Weird Workflows',url:'https://www.inngest.com/12-days-of-workflows'};
 export const ROOM_TILE_CAP=200;
 export const AVATAR_DEFAULT={shape:0,hair:0,accessory:0};
-export const DRAW_COLORS=['#e4edc8','#e7bc94','#a7c9c0','#d1b4dc','#252e29'];
+export const DRAW_COLORS=['#fff4d6','#ffc53a','#ff8f7a','#8fe0cf','#2c0c05'];

@@ -1,0 +1,31 @@
+# Render Blueprint. One instance only: SQLite on the disk is the shared game state.
+# The three keys marked "sync: false" are typed into Render, never stored here.
+services:
+  - type: web
+    name: the-long-goodbye
+    runtime: node
+    plan: 0.5c-512mb
+    # Same place as the Inngest Cloud gateway, so each step gives its slot back quickly.
+    region: ohio
+    buildCommand: npm ci --include=dev --ignore-scripts && npm run assets && npm run build
+    startCommand: node server/cloud-worker.js
+    healthCheckPath: /api/status
+    disk:
+      name: goodbye-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.13.0
+      - key: PORT
+        value: 10000
+      - key: CLOUD_PORT
+        value: 10000
+      - key: CLOUD_DATA_DIR
+        value: /var/data
+      - key: INNGEST_EVENT_KEY
+        sync: false
+      - key: INNGEST_SIGNING_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

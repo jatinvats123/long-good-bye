@@ -1,18 +1,13 @@
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined);
-const browser=await chromium.launch({...(channel?{channel}:{}),headless:true,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
-const context=await browser.newContext({permissions:['camera'],viewport:{width:1280,height:900}});
-const page=await context.newPage();
+import { openWithCamera } from './synthetic-camera.js';
 const errors=[];const posts=[];
-page.on('pageerror',e=>errors.push(e.message));
-page.on('request',r=>{if(r.method()==='POST')posts.push({url:r.url(),bytes:(r.postData()||'').length});});
+const {browser,page,deviceDeaths}=await openWithCamera({context:{permissions:['camera'],viewport:{width:1280,height:900}},watch:page=>{
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('request',r=>{if(r.method()==='POST')posts.push({url:r.url(),bytes:(r.postData()||'').length});});
+}});
 try{
- await page.goto('http://127.0.0.1:3001/?private=1',{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'Use my camera'}).click();
- await page.waitForFunction(()=>document.querySelector('#mode-label').textContent.startsWith('CAMERA ON'),{},{timeout:25000});
- await page.waitForFunction(()=>!document.querySelector('#camera-toggle').disabled,{},{timeout:25000});
+ assert.ok((await page.locator('#mode-label').textContent()).startsWith('Camera on'));
  const status=await page.locator('#error').textContent();
  assert.ok(status.includes('Camera ready.'),'The local hand model must initialize. Got '+status);
  const video=await page.locator('#camera-source').evaluate(v=>({width:v.videoWidth,tracks:v.srcObject?.getTracks().length}));
@@ -27,5 +22,5 @@ try{
  await page.getByRole('button',{name:'Use my camera'}).click();
  await page.getByText('Camera declined. Your drawing will take the call.').waitFor();
  assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('camera-active')),false);
- console.log(JSON.stringify({ok:true,localModelInitialized:true,syntheticCamera:true,cameraReleased:true,videoUploads:posts.length,denialFallback:true,errors}));
+ console.log(JSON.stringify({ok:true,localModelInitialized:true,syntheticCamera:true,cameraReleased:true,videoUploads:posts.length,denialFallback:true,recoveredFromDeadCamera:deviceDeaths,errors}));
 }finally{await browser.close();}

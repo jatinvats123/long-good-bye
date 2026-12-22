@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { writeFile,mkdir } from 'node:fs/promises';
-const base='http://127.0.0.1:3001',pause=ms=>new Promise(r=>setTimeout(r,ms));
+const base=process.env.TEST_BASE||'http://127.0.0.1:3001',pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function request(path,s,body){
  const r=await fetch(base+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(s?{'X-Meeting-Token':s.token}:{})},...(body?{body:JSON.stringify(body)}:{})});
  return {status:r.status,body:await r.json()};
@@ -37,7 +37,7 @@ await until(a,s=>s.scoring?.outcome===true);
 const noWave=await until(b,s=>s.phase==='alone');
 assert.equal(noWave.exitCount,0);assert.equal(noWave.replies.length,11);assert.equal(noWave.noWave,true);
 const timer=finished.trace.find(t=>t.message.startsWith('Exit attempt 1')).runId;
-const timerResponse=await fetch('http://127.0.0.1:8288/v1/runs/'+timer);
+const timerResponse=await fetch((process.env.TEST_INNGEST||'http://127.0.0.1:8288')+'/v1/runs/'+timer);
 assert.equal((await timerResponse.json()).data.status,'Cancelled');
 const oversized=await request('/api/meetings/'+a.id+'/action',a,{action:'wave',junk:'a'.repeat(10000)});
 assert.equal(oversized.status,413);

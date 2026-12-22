@@ -1,63 +1,52 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f5efcf">
-<meta name="description" content="One meeting. Twelve versions of you. Just try to say goodbye. A ridiculously overengineered video call.">
-<title>The Long Goodbye — one last quick thing</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#240b04">
+<meta name="description" content="One meeting. Twelve versions of you. Just try to leave. A game show about ending a video call, run by real Inngest workflows.">
+<title>The Long Goodbye: just try to leave</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/src/style.css">
-<link rel="stylesheet" href="/src/features.css">
-<link rel="stylesheet" href="/src/rooms.css">
-<link rel="stylesheet" href="/src/redesign.css">
+<link rel="preload" href="/fonts/shrikhand-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/kanit-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/show.css">
 </head>
-<body>
-<div id="app">
-<header class="site-header">
-<a class="brand" href="/" aria-label="The Long Goodbye home"><span class="brand-icon">g<span>↗</span></span>the long goodbye<span class="brand-period">.</span></a>
-<div class="header-right"><span class="edition">ENDING A MEETING. EVENTUALLY.</span><button id="record-voice" class="header-record" aria-label="Record my bye · mic opt-in">Record a bye</button><button class="text-button" id="open-workflow">Behind the goodbye <span>↗</span></button></div>
+<body data-phase="lobby" data-layout="front">
+<canvas id="show" aria-hidden="true"></canvas>
+<header class="strip">
+<a class="brand" href="/" aria-label="The Long Goodbye home">The Long Goodbye</a>
+<div class="call"><strong class="meeting-id">Quick team sync</strong><span class="clock" id="meeting-time" aria-label="Time in this meeting">57:03</span></div>
+<span id="meeting-status" class="on-air">On air</span>
+<span id="connection" class="connection" role="status">Connecting</span>
+<div class="strip-end"><span id="participant-count" class="head-count">1 person</span><button id="open-workflow" class="strip-button"></button><button id="sound-toggle" class="strip-button is-icon" aria-label="Turn sound on" title="Turn sound on"></button></div>
 </header>
-<main>
-<div class="page-heading"><span class="eyebrow"><i class="status-dot"></i><span id="meeting-status">MEETING IN PROGRESS. TECHNICALLY.</span></span><span class="meeting-id">ROOM / JUST-ONE-MORE-THING</span></div>
-<div id="human-counter" class="human-counter" aria-live="polite">Humans currently stuck in this meeting: … · Escaped today: …</div>
-<div class="call-layout">
-<section id="meeting" class="meeting-shell">
-<div class="meeting-top"><div><span class="live-dot"></span><strong>Quick team sync</strong><span class="meeting-time" id="meeting-time">57:03</span></div><div class="meeting-top-right"><span id="participant-count">1 participant</span><span class="lock" aria-label="Private meeting">⌑</span></div></div>
-<div class="stage" id="stage"></div>
-<div id="caption" class="caption" role="status" aria-live="polite"></div>
-<div class="meeting-bottom"><div class="meeting-bottom-left"><span class="privacy-dot"></span><span id="mode-label">YOUR DRAWING · CAMERA & MIC OPTIONAL</span></div>
-<div id="controls" class="call-controls"></div>
-<div class="meeting-bottom-right"><button id="sound-toggle" class="icon-button" aria-label="Turn sound on" title="Turn sound on"></button><button id="info-toggle" class="icon-button" aria-label="Show meeting details" title="Show meeting details"></button></div></div>
-<div class="wave-progress" id="wave-progress"></div>
+<main id="meeting">
+<h1 class="title">The long <span>Goodbye</span></h1>
+<div id="view"></div>
+<div id="stage" class="stage"></div>
+<div class="house" aria-hidden="true"></div>
+<section class="desk" aria-label="Your controls">
+<div id="panel" class="panel"></div>
+<div class="say"><p id="caption" class="caption" role="status" aria-live="polite"></p><p id="caption-who" class="caption-who"></p><p id="human-counter" class="human-counter"></p></div>
+<div id="controls" class="keys"></div>
+<div id="buzzer" class="buzzer-slot"></div>
 </section>
-</div>
-<div class="under-meeting"><span>Camera optional. Awkwardness guaranteed.</span><span id="connection"><i class="status-dot"></i>Connecting to meeting server</span></div>
-<div id="error" class="error-message" role="alert" hidden></div>
 </main>
-<footer class="site-footer"><span>MADE FOR THE MEETING THAT COULD HAVE BEEN AN EMAIL.</span><a href="https://github.com/jatinvats123/long-good-bye" target="_blank" rel="noopener">A tiny task. Twelve moving parts. ↗</a></footer>
-</div>
+<div id="error" class="toast" role="alert" hidden></div>
 <dialog id="workflow-dialog" aria-labelledby="workflow-title">
-<div class="drawer-heading"><div><span class="eyebrow">THE UNNECESSARY ENGINEERING</span><h2 id="workflow-title">Behind the goodbye.</h2></div><button id="close-workflow" class="close-button" aria-label="Close details">×</button></div>
-<p class="drawer-description">One simple task. A real Inngest workflow. Completed operations appear below with their run IDs.</p>
-<div id="workflow-mode" class="mode-banner"></div>
-<p class="drawer-description">Every copy follows server-issued checkpoints. The soundboard lets you test actual retries and queue controls.</p>
-<aside class="live-panel" aria-label="Live workflow and sabotage">
-<div class="live-panel-head"><span class="eyebrow">UNDER THE HOOD · LIVE</span><strong id="live-primitive-count">0 / 12 fired</strong></div>
-<p class="live-panel-intro">Real runs. Very unnecessary goodbyes.</p>
-<div class="playback-controls"><button id="watch-mode">Watch it play itself</button><button id="fast-forward" disabled>Fast-forward »</button></div>
-<h2>Make it worse</h2><p class="panel-hint">A real event soundboard. No pretend failures.</p>
-<div class="sabotage-buttons"><button data-sabotage="connection" disabled>Bad connection <small>Throttle</small></button><button data-sabotage="echo" disabled>Echo <small>Debounce</small></button><button data-sabotage="crash" disabled>Crash a copy <small>Retry one step</small></button><button data-sabotage="duplicate" disabled>Join twice <small>Fail fast</small></button></div>
-<h2>Speaking queue <small>3 slots</small></h2><ol id="speaking-queue"><li class="empty-queue">The actual speaking queue appears here.</li></ol>
-<h2>Chat, eventually</h2><div id="chat-burst"><p>Waiting for the chat to catch up.</p></div>
+<div class="drawer-heading"><h2 id="workflow-title">Behind the goodbye</h2><button id="close-workflow" class="strip-button is-icon" aria-label="Close details"></button></div>
+<p class="drawer-lead">Every copy of you is a real Inngest run. The stage only shows what those runs publish.</p>
+<p id="workflow-mode" class="mode-banner"></p>
+<div class="lamps-head"><h3>Twelve moving parts</h3><strong id="live-primitive-count">0 / 12 fired</strong></div>
+<div id="primitive-list" class="lamps"></div>
 <div class="live-operation" id="live-operation">Try leaving. The real run will appear here.</div>
-<small class="voice-assets-note">Team voice recordings are not supplied yet. Mic off uses captions until they are added.</small>
-</aside>
-<details class="primitive-details"><summary>The twelve moving parts</summary>
-<div id="primitive-list"></div>
-</details>
-<div class="trace-heading"><h3>What actually happened</h3><span id="trace-count">0 operations</span></div>
+<div class="playback-controls"><button id="watch-mode" class="key">Watch it play itself</button><button id="fast-forward" class="key" disabled>Fast-forward »</button></div>
+<h3>Make it worse</h3><p class="panel-hint">Each button sends a real event to the running workflow.</p>
+<div class="sabotage-buttons"><button class="key" data-sabotage="connection" disabled>Bad connection <small>Throttle</small></button><button class="key" data-sabotage="echo" disabled>Echo <small>Debounce</small></button><button class="key" data-sabotage="crash" disabled>Crash a copy <small>Retry one step</small></button><button class="key" data-sabotage="duplicate" disabled>Join twice <small>Fail fast</small></button></div>
+<div class="drawer-columns"><div><h3>Speaking queue</h3><ol id="speaking-queue"><li class="empty-queue">Nobody is waiting to speak yet.</li></ol></div><div><h3>Chat, in batches</h3><div id="chat-burst"><p>The chat has not caught up yet.</p></div></div></div>
+<div class="lamps-head"><h3>What actually happened</h3><span id="trace-count">0 operations</span></div>
 <div id="trace-list"></div>
-<div class="drawer-links"><a href="https://github.com/jatinvats123/long-good-bye" target="_blank" rel="noopener">View source ↗</a><a href="http://localhost:8288" id="dev-console" target="_blank" rel="noopener">Local Inngest console ↗</a></div>
+<button id="record-voice" class="key">Record my bye</button>
+<div class="drawer-links"><a href="https://github.com/jatinvats123/long-good-bye" target="_blank" rel="noopener">View source</a><a href="http://localhost:8288" id="dev-console" target="_blank" rel="noopener">Local Inngest console</a><a href="https://www.inngest.com/12-days-of-workflows" target="_blank" rel="noopener">Made for 12 Days of Weird Workflows</a></div>
 </dialog>
 <video id="camera-source" muted autoplay playsinline hidden></video>
 <script type="module" src="/src/app.js"></script>

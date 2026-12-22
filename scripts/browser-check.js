@@ -3,13 +3,15 @@ import { mkdir,writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 await mkdir('test-results',{recursive:true});
 const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined);
-const browser=await chromium.launch({...(channel?{channel}:{}),headless:true});
+const base=process.env.TEST_BASE||'http://127.0.0.1:3001';
+// The set is real 3D, so give the browser the graphics card where there is one.
+const browser=await chromium.launch({...(channel?{channel}:{}),headless:true,args:process.platform==='win32'?['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']:[]});
 const page=await browser.newPage({viewport:{width:1600,height:1100}});
 const errors=[],posts=[];page.on('pageerror',e=>errors.push(e.message));
 page.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/api/meetings'))posts.push(r.postData()||'');});
 const untilPhase=p=>page.waitForFunction(p=>document.body.dataset.phase===p,p,{timeout:120000});
 try{
- await page.goto('http://127.0.0.1:3001/?private=1',{waitUntil:'domcontentloaded'});
+ await page.goto(base+'/?private=1',{waitUntil:'domcontentloaded'});
  await page.evaluate(()=>document.fonts.ready);
  await page.screenshot({path:'test-results/01-lobby.png',fullPage:true});
  await page.getByRole('button',{name:'Leave meeting',exact:true}).click();
@@ -48,7 +50,7 @@ try{
   const promise=page.waitForEvent('download');await page.getByRole('button',{name:new RegExp(name)}).click();
   const downloaded=await promise;assert.equal(downloaded.suggestedFilename(),file);
  }
- await page.getByText('You — joined from phone',{exact:true}).waitFor({timeout:15000});
+ await page.getByText('You, joined from phone',{exact:true}).waitFor({timeout:15000});
  await page.screenshot({path:'test-results/06-ending.png',fullPage:true});
  await page.getByRole('button',{name:'Behind the goodbye'}).click();await page.screenshot({path:'test-results/07-details.png',fullPage:true});
  await page.getByRole('button',{name:'Close details'}).click();

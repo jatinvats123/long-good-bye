@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { visitor,publicCode,reserveJoin,requestRead,memberAuth,roomSnapshot,rateLimit,validPortrait,validWave,touch } from './rooms-store.js';
 import { roomChannel } from './channels.js';
+import { visitorIp } from './visitor-ip.js';
 
 export function roomsApi(inngest){
  const router=Router();router.use((_q,r,next)=>{r.set('Cache-Control','no-store');next();});
  router.get('/current',(_req,res)=>res.json({code:publicCode()}));
  router.post('/join',async(req,res)=>{
-  if(!rateLimit('join-ip:'+req.ip,500))return res.status(429).json({error:'The waiting room is full. Try again in a minute.'});
+  if(!rateLimit('join-ip:'+visitorIp(req),500))return res.status(429).json({error:'The waiting room is full. Try again in a minute.'});
   const b=req.body||{},code=b.code||publicCode();
   if(!/^[a-z0-9-]{3,48}$/.test(code)||typeof b.tab!=='string'||!/^[0-9a-f-]{36}$/.test(b.tab))return res.status(400).json({error:'Invalid room link.'});
   const v=visitor(b.visitorId,b.visitorToken);

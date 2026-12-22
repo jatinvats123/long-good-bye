@@ -32,7 +32,7 @@ The default URL joins the current hourly public room, titled “Standup HH:00 UT
 
 ## Media still needed
 
-The supplied Eel Slap strips are wired into `public/sam/` as the host, following the user’s replacement asset. These are not a filmed teammate. The team’s human “bye” recordings have **not** been supplied. Add the named MP3s listed in [public/voices/README.md](public/voices/README.md) to complete mic-off voice playback. No synthetic or stock voices are substituted.
+Sam is an original 3D character. His television is painted in the browser by `src/sam.js`: a sponsor card for the contest, then an agenda whose total grows from 3 to 12 to 47. Each beat is its own durable step in `host-acknowledges-exit`, from `SAM_TV` in `shared.js`. The team’s human “bye” recordings have **not** been supplied. Add the named MP3s listed in [public/voices/README.md](public/voices/README.md) to complete mic-off voice playback. No synthetic or stock voices are substituted.
 
 ## Feature verification
 
@@ -157,7 +157,9 @@ Screenshots and verification data are in ignored test-results. Current observed 
 
 **Public deployment**
 
-The app still needs a public host for hackathon submission. Use a long-running Node or Docker host with persistent storage and one instance, because SQLite is the shared application state.
+`render.yaml` sets the app up on [Render](https://render.com/docs/infrastructure-as-code): one always-on instance, a 1 GB disk for SQLite, and an outbound Connect worker, so there is no URL to sync by hand. In Render choose New, then Blueprint, pick this repository, and enter INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY and GEMINI_API_KEY when asked. Do not run `npm run cloud` on another machine with the same keys while it is live: Inngest would share one game between two databases.
+
+Any other long-running Node or Docker host works too. Give it persistent storage and one instance, because SQLite is the shared application state.
 
 Build with npm ci, npm run assets and npm run build. For an HTTP-served deployment, start npm start and sync the public HTTPS /api/inngest URL in Inngest Cloud. For a Connect deployment, start npm run cloud, set CLOUD_PORT to the host's assigned port, and CLOUD_DATA_DIR to persistent storage. The included Dockerfile defaults to the HTTP-served configuration.
 
@@ -167,6 +169,6 @@ Camera permission requires HTTPS or localhost. Running npm run cloud locally ver
 
 [Inngest deferred scoring](https://www.inngest.com/docs/agent-evals/deferred-scoring), [experiments](https://www.inngest.com/docs/agent-evals/experiments), [Connect](https://www.inngest.com/docs/durable-execution/deploying-functions/connect), [Google text generation](https://ai.google.dev/api/generate-content).
 
-The user supplied [Eel Slap](https://eelslap.com/) sprite footage for Sam, attributed in public/sam/README.md. It is existing host footage, not a teammate recording. Fonts use Google Fonts with system fallbacks. MediaPipe assets are served locally.
+The 3D set and characters in src/show are original Three.js work. Shrikhand and Kanit are self-hosted under the Open Font License, and icons are from Phosphor (MIT). MediaPipe assets are served locally.
 
 Built for [Inngest × CodeTV's 12 Days of Weird Workflows](https://www.inngest.com/12-days-of-workflows#build-a-thon).

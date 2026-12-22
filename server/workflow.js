@@ -1,7 +1,7 @@
 import { Inngest,NonRetriableError,RetryAfterError,experiment } from 'inngest';
 import { scoreMiddleware,createDefer } from 'inngest/experimental';
 import { setTimeout as delay } from 'node:timers/promises';
-import { PARTICIPANTS,TERMINAL } from '../shared.js';
+import { PARTICIPANTS,SAM_TV,TERMINAL } from '../shared.js';
 import { read,change,log,transition,tileAction,counterBatch } from './store.js';
 import { writeMinutes } from './notetaker.js';
 import { createRoomFunctions } from './rooms-workflow.js';
@@ -318,9 +318,10 @@ const downloadScorer=createDefer(inngest,{id:'score-real-download',retries:3},as
 });
 const host=inngest.createFunction({id:'host-acknowledges-exit',triggers:{event:'goodbye/host.requested'},cancelOn:cancel},
  async({event:e,step,runId})=>{
- for(const frame of[0,24,48,72]){
-  await effect(step,e.data.meetingId,'sam-frame-'+frame,s=>{s.samFrame=frame;s.samAt=Date.now();});
-  await step.sleep('sam-reaction-'+frame,'1s');
+ for(const [i,beat] of SAM_TV.entries()){
+  const s=await effect(step,e.data.meetingId,'sam-tv-'+i,s=>{if(s.phase!=='host')return;s.samFrame=i;if(beat.of)log(s,[1],'Sam added to the agenda: '+beat.item.toLowerCase()+'. This is item 1 of '+beat.of+'.',runId,'you');});
+  if(s?.phase!=='host')return;
+  await pace(step,e.data.meetingId,'sam-tv-hold-'+i,beat.seconds,1);
  }
  await step.sendEvent('host-responds',event(e.data.meetingId,'player.input',{action:'host',source:'host'}));
 });
@@ -331,7 +332,7 @@ const meeting=inngest.createFunction({id:'leave-one-meeting',triggers:{event:'go
  await step.sendEvent('count-this-visitor',event(id,'counter',{kind:'joined'}));
  await openPhase(step,id,'host');
  await step.sendEvent('request-host-ack',event(id,'host.requested'));
- await waitInput(step,id,'host.ack','hostAck',8,3);
+ await waitInput(step,id,'host.ack','hostAck',10,3);
  await openPhase(step,id,'wave');
  const waved=await waitInput(step,id,'wave.settled','waveSettled',18,6);
  await effect(step,id,'goodbye-roster',s=>{

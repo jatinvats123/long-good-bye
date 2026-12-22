@@ -9,6 +9,7 @@ import { calendarFor } from './artifacts.js';
 import { PARTICIPANTS } from '../shared.js';
 import { roomsApi } from './rooms-api.js';
 import { privateChannel } from './channels.js';
+import { visitorIp } from './visitor-ip.js';
 
 const app=express(),port=Number(process.env.PORT||3001);
 app.disable('x-powered-by');
@@ -29,7 +30,7 @@ function allow(k,max){
 }
 app.use('/api/meetings',(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
 app.post('/api/meetings',async(req,res)=>{
- if(!allow('new:'+req.ip,16))return res.status(429).json({error:'Too many quick syncs. Give it a minute.'});
+ if(!allow('new:'+visitorIp(req),16))return res.status(429).json({error:'Too many quick syncs. Give it a minute.'});
  const {id,token}=create({fast:req.body?.fast===true,autoplay:req.body?.autoplay===true});
  try{
   await inngest.send({id:id+'-start',name:'goodbye/started',data:{meetingId:id}});

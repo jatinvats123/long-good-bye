@@ -1,27 +1,29 @@
-import { renderAvatar3D } from '/vendor/avatar-scene.js';
 import { avatarArt as illustratedAvatar } from './avatar-fallback.js';
 
+// Still pictures of an avatar for the picker, the visitors' list and photos.
+// They are rendered once per choice by the same 3D characters as the stage.
+export const show=import('/vendor/show.js').catch(()=>null);
+let scene=null;show.then(module=>{scene=module;});
 const portraits=new Map(),backdrops=new Map();
 const choice=n=>Number.isInteger(n)&&n>=0&&n<3?n:0;
 let gpuUnavailable=false;
 
-function backdrop(hair){
- if(backdrops.has(hair))return backdrops.get(hair);
- const canvas=document.createElement('canvas');canvas.width=640;canvas.height=400;
- const ctx=canvas.getContext('2d'),colors=[['#fff2e1','#efd2bc'],['#f0e7ff','#c6bae9'],['#e6f6f6','#b1d8e4']][hair];
- const color=ctx.createLinearGradient(50,20,580,400);color.addColorStop(0,colors[0]);color.addColorStop(1,colors[1]);ctx.fillStyle=color;ctx.fillRect(0,0,640,400);
- const glow=ctx.createRadialGradient(178,116,8,280,180,340);glow.addColorStop(0,'#ffffff70');glow.addColorStop(1,'#ffffff00');ctx.fillStyle=glow;ctx.fillRect(0,0,640,400);
- backdrops.set(hair,canvas);return canvas;
+// A painted studio sunburst, so every portrait belongs to the same show.
+export function sunburst(w,h,[light,dark]=['#ffc44a','#ee8a22'],y=.62){
+ const key=[w,h,light,dark,y].join();if(backdrops.has(key))return backdrops.get(key);
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d'),r=Math.hypot(w,h);
+ ctx.fillStyle=light;ctx.fillRect(0,0,w,h);ctx.fillStyle=dark;for(let i=0;i<14;i++){const a=i/14*Math.PI*2+.11;ctx.beginPath();ctx.moveTo(w/2,h*y);ctx.arc(w/2,h*y,r,a,a+Math.PI/14);ctx.fill();}
+ const glow=ctx.createRadialGradient(w/2,h*y,0,w/2,h*y,r*.45);glow.addColorStop(0,'#fff3c4b0');glow.addColorStop(1,'#fff3c400');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+ backdrops.set(key,canvas);return canvas;
 }
-
-// Rendering is independent of all meeting timing. Meshes are rendered once per
-// choice, then existing drawing/wave/token code composites the cached canvas.
 export function avatarArt(avatar={}){
  const a={shape:choice(avatar.shape),hair:choice(avatar.hair),accessory:choice(avatar.accessory)},key=[a.shape,a.hair,a.accessory].join(':');
  if(portraits.has(key))return portraits.get(key);
- if(!gpuUnavailable){
-  try{const art={head:renderAvatar3D(a),backdrop:backdrop(a.hair)};portraits.set(key,art);return art;}
+ if(scene&&!gpuUnavailable){
+  try{const art={head:scene.renderAvatar3D(a),backdrop:sunburst(640,400)};portraits.set(key,art);return art;}
   catch{gpuUnavailable=true;}
  }
- const art=illustratedAvatar(a);portraits.set(key,art);return art;
+ const art={...illustratedAvatar(a),backdrop:sunburst(640,400)};if(gpuUnavailable)portraits.set(key,art);return art;
 }
+// A posed picture for the photo strip. Null when there is no 3D here.
+export function posed(avatar,state,w,h){if(!scene||gpuUnavailable)return null;try{return scene.renderAvatar3D(avatar,{state,w,h});}catch{return null;}}

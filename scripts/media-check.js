@@ -1,13 +1,12 @@
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir,writeFile } from 'node:fs/promises';
-const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined),browser=await chromium.launch({...(channel?{channel}:{}),headless:true,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']}),page=await browser.newPage({permissions:['camera','microphone']}),errors=[],uploads=[];
-page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.method()==='POST')uploads.push(r.postData()||'');});
+import { openWithCamera } from './synthetic-camera.js';
+const errors=[],uploads=[];
+const {browser,page}=await openWithCamera({context:{permissions:['camera','microphone']},watch:page=>{page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.method()==='POST')uploads.push(r.postData()||'');});}});
 try{
- await page.goto('http://127.0.0.1:3001/?private=1');await page.getByRole('button',{name:'Use my camera',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#mode-label').textContent.startsWith('CAMERA ON')&&!document.querySelector('#camera-toggle').disabled,{},{timeout:30000});
  const result=await page.evaluate(async()=>{
   const{Camera,Sound}=await import('/src/media.js'),{PARTICIPANTS}=await import('/shared.js');const v=document.createElement('video');v.muted=true;v.playsInline=true;document.body.append(v);let status='';const camera=new Camera(v,()=>{},s=>status=s),getMedia=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices),feed=document.createElement('canvas');feed.width=320;feed.height=200;let tick=0;const paint=()=>{const ctx=feed.getContext('2d');ctx.fillStyle='hsl('+(tick*29%360)+' 70% 45%)';ctx.fillRect(0,0,320,200);ctx.fillStyle='#fff';ctx.fillRect(tick*13%270,20,35,130);ctx.fillStyle='#222';ctx.font='45px Arial';ctx.fillText(String(tick++),80,100);};paint();const interval=setInterval(paint,125),input=feed.captureStream(8);navigator.mediaDevices.getUserMedia=async constraints=>constraints.video?input:getMedia(constraints);const started=await camera.start();navigator.mediaDevices.getUserMedia=getMedia;if(!started)throw Error('Test camera could not start: '+status+' '+camera.lastError);
-  await new Promise(r=>setTimeout(r,7000));camera.capture();await new Promise(r=>setTimeout(r,1100));
+  await new Promise(r=>setTimeout(r,7000));camera.capture();await new Promise(r=>setTimeout(r,1100));for(let i=0;camera.recordUntil&&i<80;i++)await new Promise(r=>setTimeout(r,50));/* on a busy machine the last second of the wave lands late */
   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=200;
   const hash=()=>{const d=canvas.getContext('2d').getImageData(0,0,320,200).data;let n=0;for(let i=0;i<d.length;i+=29)n=(Math.imul(n,31)+d[i])|0;return n;};
   const fingerprints=PARTICIPANTS.map((p,i)=>{camera.draw(canvas,i,false,{action:'wave',actionAt:Date.now()-900,frameToken:2,echoAt:Date.now()-500},p.id);return hash();});
