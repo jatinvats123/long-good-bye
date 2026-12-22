@@ -1,6 +1,10 @@
 import { PARTICIPANTS, PRIMITIVES } from '/shared.js';
 import { Camera, Sound } from './media.js';
 import { Features } from './features.js';
+import { Live } from './live.js';
+import { Room } from './rooms.js';
+import { Sam } from './sam.js';
+import { openingMarkup,bindOpening } from './opening.js';
 const $=s=>document.querySelector(s), stage=$('#stage'), controls=$('#controls'), caption=$('#caption');
 const paths={
  phone:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z',
@@ -16,30 +20,36 @@ const icon=(name)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state=null,session=null,phase='lobby',busy=false,lastSpeaking=null,joined=new Set(),pollTimer=null,restore=false;
 const sound=new Sound();
+const sam=new Sam();let privateLive=null,heartbeatTimer=null;
 const camera=new Camera($('#camera-source'),action=>sendAction(action),msg=>{setError(msg,false);updateCameraUI();});
 const extras=new Features({getState:()=>state,getSession:()=>session,action:sendAction,start:startMeeting,api,camera,sound,error:setError});
-const mediaFrame=(extra='')=>'<div class="media-frame '+extra+'"><img class="guest-image" src="/guest.jpg" alt="Stock portrait used as the camera-off stand-in"><canvas width="640" height="400" aria-label="Your local camera"></canvas><div class="media-shade"></div></div>';
+const mediaFrame=(extra='')=>'<div class="media-frame '+extra+'"><canvas width="640" height="400" aria-label="Your local camera or your own drawing"></canvas><div class="media-shade"></div></div>';
+const room=new Room({camera,sound,sam,error:setError,privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
+ phase=s.phase;document.body.dataset.phase=phase;state={...s,id:s.code,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
+}});
 
 function setError(message,isError=true){const e=$('#error');e.hidden=!message;e.textContent=message;e.classList.toggle('notice',!isError);}
 function setCaption(text){caption.textContent=text;}
 function updateCameraUI(){
  document.body.classList.toggle('camera-active',camera.active);
- $('#mode-label').textContent=camera.active?'CAMERA ON · VIDEO STAYS ON YOUR DEVICE':'STAND-IN MODE · STILL PORTRAIT';
+ $('#mode-label').textContent=camera.active?'CAMERA ON · VIDEO STAYS ON YOUR DEVICE':'YOUR DRAWING · CAMERA & MIC OPTIONAL';
  const b=$('#camera-toggle');if(b){b.innerHTML=icon('camera')+'<span>'+(camera.active?'Camera on':'Use my camera')+'</span>';b.setAttribute('aria-pressed',String(camera.active));}
 }
 async function cameraToggle(){
  const b=$('#camera-toggle');if(b)b.disabled=true;
- if(camera.active)camera.stop();else await camera.start();
+ if(camera.active){camera.stop();if(session)await camera.portrait.edit();}else await camera.start();
  updateCameraUI();if(b)b.disabled=false;
 }
 function cameraButton(){return '<button id="camera-toggle" class="control-button" aria-pressed="'+camera.active+'">'+icon('camera')+'<span>'+(camera.active?'Camera on':'Use my camera')+'</span></button>';}
 function attachControls(){const b=$('#camera-toggle');if(b)b.onclick=cameraToggle;}
 function renderLobby(){
  document.body.dataset.phase='lobby';
- stage.className='stage lobby';
- stage.innerHTML='<div class="intro"><div class="small-tag"><span></span>THE MEETING IS OVER</div><h1>Leaving is<br>the hard part<span>.</span></h1><p>One meeting. Twelve versions of you.<br>Just try to say goodbye.</p><div class="intro-note"><span class="tiny-arrow">↳</span> A two-minute lesson in social obligations.</div></div><div class="lobby-camera">'+mediaFrame()+'<div class="camera-name"><i class="speaking-dot"></i>You <span>(still here)</span></div><span class="host-badge">HOST. UNFORTUNATELY.</span><div class="wave-sticker">'+icon('hand')+'<span>bye?</span></div></div>';
- controls.innerHTML=cameraButton()+'<span class="control-divider"></span><button id="leave-button" class="leave-button">'+icon('phone')+'<span>Leave meeting</span></button>';attachControls();
+ stage.className='stage opening-stage';
+ stage.innerHTML=openingMarkup({camera:camera.active,waiting:!new URLSearchParams(location.search).has('private')});
+ controls.innerHTML=cameraButton()+'<button id="record-bye" class="control-button">Record my bye · mic opt-in</button><span class="control-divider"></span><button id="leave-button" class="leave-button">'+icon('phone')+'<span>Leave meeting</span></button>';attachControls();
+ $('#record-bye').onclick=recordBye;
  $('#leave-button').onclick=()=>startMeeting();
+ bindOpening(stage,{leave:startMeeting,camera:cameraToggle,record:recordBye,getCamera:()=>camera.active,error:setError});
  setCaption('You’ve said “alright then” three times. It’s time to go.');
  updateCameraUI();
 }
@@ -104,7 +114,7 @@ function renderExpired(){
 }
 function renderHost(){
  stage.className='stage wave-stage';
- stage.innerHTML='<div class="wave-self">'+mediaFrame()+'<div class="camera-name">Sam <span>(your departure needs acknowledgement)</span></div></div><div class="wave-instructions"><span class="small-tag light">HOST ACKNOWLEDGEMENT PENDING</span><h2>One second.<br>Sam is wrapping up.</h2><p>Ask to leave, or let the host find the agenda.<br>Nothing can possibly go wrong.</p><button class="primary-button" id="host-button">Can I go now? '+icon('arrow')+'</button></div>';
+ stage.innerHTML='<div class="wave-self sam-host"><canvas data-sam width="640" height="400" aria-label="Sam · Eel Slap host reaction"></canvas><div class="camera-name">Sam <span>(Eel Slap reaction)</span></div></div><div class="wave-instructions"><span class="small-tag light">HOST ACKNOWLEDGEMENT PENDING</span><h2>One second.<br>Sam is wrapping up.</h2><p>Ask to leave, or let the host find the agenda.<br>Nothing can possibly go wrong.</p><button class="primary-button" id="host-button">Can I go now? '+icon('arrow')+'</button></div>';
  controls.innerHTML=cameraButton();attachControls();$('#host-button').onclick=()=>sendAction('host');updateCameraUI();
  setCaption('A quick acknowledgement before the quick goodbye.');
 }
@@ -114,6 +124,7 @@ function renderAlone(){
  controls.innerHTML='<span class="meeting-ended-label">1 PARTICIPANT · STILL YOU</span>';$('#again-button').onclick=restart;setCaption("Everyone left. You're the last one here. Again.");
 }
 async function applyState(s){
+ if(state?.id===s.id&&(s.revision||0)<(state.revision||0))return;
  const old=phase;state=s;phase=s.phase;await extras.observeCues(s,restore);document.body.dataset.phase=phase;camera.setPhase(phase);
  $('#participant-count').textContent=(phase==='complete'?0:phase==='alone'?1:1+s.tiles.length)+' participants';
  const labels={boot:'THE MEETING IS PREPARING TO END.',host:'WAITING FOR HOST ACKNOWLEDGEMENT.',wave:'GOODBYES ARE A TEAM SPORT.',goodbyes:'THERE ARE MORE OF YOU THAN EXPECTED.','mic-hunt':'WHO LEFT THEIR MICROPHONE ON?',wrap:'SAM IS GIVING YOU YOUR TIME BACK.',countdown:'THE END IS IN SIGHT. PROBABLY.',spotlight:'AN UNEXPECTED AGENDA ITEM.',leaving:'NO FURTHER QUESTIONS. PLEASE.',complete:'THIS MEETING HAS FINALLY ENDED.',alone:'THE MEETING LEFT WITHOUT YOU.',expired:'MEETING ADJOURNED.'};
@@ -140,6 +151,7 @@ async function applyState(s){
  if(phase==='mic-hunt')setCaption(s.mic.quiet?'Silence. For a moment.':s.mic.muted?'Waiting for quiet…':'Someone is eating lunch. It might be you.');
  if(phase==='wrap')setCaption(s.mic.tail?.line||'We’ll give you your time back.');
  extras.update(s);updateDetails();
+ sound.sync(s);if(sound.hold)setCaption('Your exit is important to us.');
 }
 async function api(path,body){
  const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(session?{'X-Meeting-Token':session.token}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -147,23 +159,23 @@ async function api(path,body){
 }
 async function startMeeting(options={}){
  if(busy)return;busy=true;setError('');
+ $('#workflow-dialog').close();
  $('#leave-button').disabled=true;$('#leave-button span').textContent='Attempting to leave…';
  try{
+  await sound.enable();soundUI();
+  if(!camera.active)await camera.portrait.edit();
   session=await api('/api/meetings',{autoplay:options.autoplay===true,fast:options.fast===true});sessionStorage.setItem('long-goodbye-session',JSON.stringify(session));
   phase='boot';document.body.dataset.phase=phase;setCaption('Asking the meeting secretary if we can leave…');
-  await poll();
+  connectPrivate();
  }catch(e){setError(e.message);phase='lobby';renderLobby();}
  finally{busy=false;}
 }
-async function poll(){
- clearTimeout(pollTimer);if(!session)return;
- try{const s=await api('/api/meetings/'+session.id);await applyState(s);$('#connection').innerHTML='<i class="status-dot"></i>Connected · real Inngest workflow';if($('#error').textContent.startsWith('Connection lost'))setError('');}
- catch(e){setError('Connection lost. Retrying. '+e.message);}
- await extras.stats();await extras.heartbeat();
- // Transport polling only. No tile or scene is advanced by a browser timer.
- pollTimer=setTimeout(poll,['complete','expired','alone'].includes(phase)?1200:450);
+function connectPrivate(){
+ privateLive?.stop();privateLive=new Live({token:()=>api('/api/meetings/'+session.id+'/subscription',{}),snapshot:async()=>applyState(await api('/api/meetings/'+session.id)),message:m=>applyState(m.data),status:t=>{$('#connection').textContent=t;}});privateLive.start();
+ clearInterval(heartbeatTimer);heartbeatTimer=setInterval(()=>extras.heartbeat(),20000);
 }
 async function sendAction(action,payload={}){
+ if(room.active){await room.action(action,payload);return;}
  if(!session)return;
  if(action==='wave'&&phase!=='wave'||action==='decline'&&phase!=='spotlight')return;
  try{
@@ -174,13 +186,13 @@ async function sendAction(action,payload={}){
 }
 function escapeMeeting(){sendAction('escape');}
 function restart(){
- clearTimeout(pollTimer);camera.stop();extras.reset();session=null;state=null;phase='lobby';busy=false;joined=new Set();lastSpeaking=null;
+ privateLive?.stop();clearInterval(heartbeatTimer);clearTimeout(pollTimer);camera.stop();sound.release();extras.reset();session=null;state=null;phase='lobby';busy=false;joined=new Set();lastSpeaking=null;
  sessionStorage.removeItem('long-goodbye-session');$('#meeting-status').textContent='MEETING IN PROGRESS. TECHNICALLY.';
  $('#participant-count').textContent='1 participant';setError('');renderLobby();updateDetails();extras.update(null);
 }
 function downloadReceipt(){extras.download('minutes');}
 function updateDetails(){
- const rows=state?.trace||[],seen=new Set(rows.flatMap(t=>t.primitives));
+ const rows=state?.trace||[],seen=new Set([...(room.active?room.state?.primitives||[]:[]),...rows.flatMap(t=>t.primitives)]);
  $('#primitive-list').innerHTML=PRIMITIVES.map(([name,desc],i)=>'<div class="primitive '+(seen.has(i+1)?'used':'')+'"><span class="primitive-number">'+String(i+1).padStart(2,'0')+'</span><div><strong>'+name+'</strong><p>'+desc+'</p></div><span class="primitive-check">'+(seen.has(i+1)?'✓':'—')+'</span></div>').join('');
  $('#trace-count').textContent=rows.length+' operations';
  $('#trace-list').innerHTML=rows.length?rows.slice().reverse().map(t=>'<article class="trace-item"><time>'+new Date(t.at).toLocaleTimeString()+'</time><p>'+esc(t.message)+'</p>'+(t.runId?extras.runLink(t.runId):'')+'</article>').join(''):'<p class="empty-trace">Try leaving the meeting. Actual operations will appear here.</p>';
@@ -190,9 +202,13 @@ $('#info-toggle').innerHTML=icon('info');$('#sound-toggle').innerHTML=icon('volu
 $('#close-workflow').onclick=()=>$('#workflow-dialog').close();
 
 $('#workflow-dialog').onclick=e=>{if(e.target===$('#workflow-dialog'))$('#workflow-dialog').close();};
-$('#sound-toggle').onclick=async()=>{const enabled=await sound.toggle();$('#sound-toggle').classList.toggle('enabled',enabled);$('#sound-toggle').setAttribute('aria-label',enabled?'Turn sound off':'Turn sound on');if(enabled)sound.play();};
+function soundUI(){const b=$('#sound-toggle');b.classList.toggle('enabled',sound.enabled);b.setAttribute('aria-label',sound.enabled?'Mute sound':'Turn sound on');b.setAttribute('aria-pressed',String(sound.enabled));b.title=sound.enabled?'Mute sound':'Turn sound on';}
+$('#sound-toggle').onclick=async()=>{await sound.toggle();soundUI();};
+async function recordBye(){try{setError('Say “bye”. Recording locally for up to 3 seconds.',false);await sound.recordBye();setError('Your bye is ready. Audio stays in this browser.',false);soundUI();}catch{setError('Microphone unavailable. Recorded team voices will be used when available.',false);}}
+document.querySelector('#record-voice').onclick=recordBye;
 let cursorSamples=[],lastCursorWave=0;
 document.addEventListener('pointermove',e=>{
+ camera.portrait.point(e.clientX/innerWidth,e.clientY/innerHeight);
  if(phase!=='wave')return;
  const now=performance.now();cursorSamples.push({x:e.clientX,t:now});cursorSamples=cursorSamples.filter(p=>p.t>now-1000);
  let turns=0,last=0;
@@ -200,7 +216,7 @@ document.addEventListener('pointermove',e=>{
  if(turns>=3&&now-lastCursorWave>1400){lastCursorWave=now;cursorSamples=[];sendAction('wave');}
 });
 document.addEventListener('keydown',e=>{
- if(e.repeat||$('#workflow-dialog').open||['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;
+ if(e.repeat||document.querySelector('dialog[open]')||['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;
  const key=e.key.toLowerCase();
  if(key==='w'&&phase==='wave'){e.preventDefault();sendAction('wave');}
  if(key==='h'&&phase==='countdown'){e.preventDefault();sendAction('raise');}
@@ -212,10 +228,12 @@ document.addEventListener('keydown',e=>{
  }
 });
 function animate(){
- if(camera.active)stage.querySelectorAll('.media-frame canvas').forEach((c,i)=>{
+ if(room.active)room.animate();
+ else stage.querySelectorAll('.media-frame canvas').forEach((c,i)=>{
   const tile=c.closest('[data-id]'),id=tile?.dataset.id||'you';
-  camera.draw(c,i,id==='you',state?.tileStates?.[id]);
+  camera.draw(c,i,id==='you',state?.tileStates?.[id],id);
  });
+ if(!room.active)stage.querySelectorAll('[data-sam]').forEach(c=>sam.draw(c,state?.samFrame||0,state?.samAt||0));
  // Interpolate a server-issued wave visually. Only the next server state stops it.
  stage.querySelectorAll('.tile[data-action="wave"] .tile-reaction svg').forEach(el=>{
   const id=el.closest('[data-id]').dataset.id,t=state?.tileStates?.[id];if(t)el.style.transform='rotate('+Math.sin((Date.now()-t.actionAt)/140)*20+'deg)';
@@ -225,6 +243,8 @@ function animate(){
  requestAnimationFrame(animate);
 }
 renderLobby();updateDetails();extras.mount();extras.update(null);extras.stats();animate();
-try{const saved=JSON.parse(sessionStorage.getItem('long-goodbye-session'));if(saved?.id&&saved?.token){session=saved;restore=true;await poll();}}catch{sessionStorage.removeItem('long-goodbye-session');}
+if(new URLSearchParams(location.search).has('private')){
+ try{const saved=JSON.parse(sessionStorage.getItem('long-goodbye-session'));if(saved?.id&&saved?.token){session=saved;restore=true;connectPrivate();}}catch{sessionStorage.removeItem('long-goodbye-session');}
+}else try{await room.join();}catch(e){setError(e.message);}
 try{const status=await api('/api/status');$('#connection').innerHTML='<i class="status-dot"></i>Real Inngest workflow';extras.config=status;$('#workflow-mode').textContent=status.mode==='inngest-dev'?'Inngest Dev Server · local execution':'Inngest Cloud · live execution';$('#dev-console').hidden=status.mode!=='inngest-dev';}catch{$('#connection').textContent='Meeting server unavailable';}
-window.addEventListener('pagehide',()=>camera.stop());
+window.addEventListener('pagehide',()=>{camera.stop();sound.release();privateLive?.stop();room.stop();clearInterval(heartbeatTimer);});

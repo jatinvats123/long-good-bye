@@ -1,6 +1,8 @@
 export async function writeMinutes(style,facts,transport=fetch) {
  const friendly=style==='Corporate';
- const fallback=friendly
+ const fallback=facts.room
+  ? 'Meeting minutes\n\n'+facts.people+' kind visitors spent '+facts.seconds+' seconds trying to leave. '+facts.interruptions+' raised hands reopened the agenda. Goodbye messages were saved in '+facts.batches+' batches.\n\nAction item: leave.\nThis meeting could have been an event.'
+  : friendly
   ? 'Meeting minutes\n\nThe team aligned on an orderly departure. Eleven stakeholders contributed farewell remarks. One raised hand reopened the agenda.\n\nAction item: leave.\nThis meeting could have been an event.'
   : 'Meeting minutes\n\nWe spent '+facts.seconds+' seconds trying to leave. Eleven versions of one person said goodbye. A wave was mistaken for enthusiasm. Nobody had anything to add.\n\nAction item: stop scheduling these.\nThis meeting could have been an event.';
  if(!process.env.OPENAI_API_KEY&&!process.env.GEMINI_API_KEY)return {text:fallback,source:'scripted',style,model:null};

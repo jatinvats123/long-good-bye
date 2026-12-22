@@ -7,11 +7,15 @@ import { create,read,authorized,counters } from './store.js';
 import { inngest,functions,local } from './workflow.js';
 import { calendarFor } from './artifacts.js';
 import { PARTICIPANTS } from '../shared.js';
+import { roomsApi } from './rooms-api.js';
+import { privateChannel } from './channels.js';
 
 const app=express(),port=Number(process.env.PORT||3001);
 app.disable('x-powered-by');
 app.use('/api/inngest',express.json({limit:'4mb'}),serve({client:inngest,functions}));
-app.use(express.json({limit:'8kb'}));
+app.use('/api/meetings',express.json({limit:'8kb'}));
+app.use(express.json({limit:'32kb'}));
+app.use('/api/rooms',roomsApi(inngest));
 app.get('/api/status',(_req,res)=>res.json({mode:local?'inngest-dev':'inngest-cloud',app:'the-long-goodbye',
  dashboardBase:process.env.INNGEST_DASHBOARD_URL||(local?'http://localhost:8288':'https://app.inngest.com/env/production'),
  aiConfigured:Boolean(process.env.GEMINI_API_KEY||process.env.OPENAI_API_KEY),targetSeconds:120}));
@@ -39,6 +43,10 @@ app.use('/api/meetings/:id',(req,res,next)=>{
 app.get('/api/meetings/:id',(req,res)=>{
  const {experiment,...s}=req.meeting;
  res.json({...s,variant:experiment?.variant||null});
+});
+app.post('/api/meetings/:id/subscription',async(req,res)=>{
+ const c=privateChannel(req.params.id),t=await inngest.realtime.token({channel:c,topics:['state']});
+ res.json({key:t.key,apiBaseUrl:t.apiBaseUrl,channel:c.name,topics:['state']});
 });
 app.get('/api/meetings/:id/artifact',(req,res)=>{
  const s=req.meeting;
@@ -75,5 +83,6 @@ app.use('/src',express.static(resolve(root,'src')));
 app.get('/shared.js',(_q,r)=>r.sendFile(resolve(root,'shared.js')));
 app.use(express.static(root===resolve('.')?resolve('public'):root));
 app.get('/',(_q,r)=>r.sendFile(resolve(root,'index.html')));
+app.get('/room/:code',(_q,r)=>r.sendFile(resolve(root,'index.html')));
 app.use((error,_req,res,_next)=>{console.error(error.message);res.status(error.status===413?413:500).json({error:error.status===413?'That request is too large.':'A meeting hiccup. Please try again.'});});
 app.listen(port,'0.0.0.0',()=>console.log('The Long Goodbye → http://localhost:'+port+' ('+(local?'Inngest Dev':'Inngest Cloud')+')'));

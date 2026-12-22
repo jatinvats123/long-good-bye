@@ -1,3 +1,5 @@
+# Previous solo-flow verification (before shared-room features)
+
 Verified on 21 December 2026 with Node.js 24.13.0, Inngest SDK 4.28.1 and Dev Server 1.58.0.
 
 Eight unit tests passed. They cover retry-safe writes, transaction rollback, meeting-token isolation, terminal-state protection, counter deduplication, the weekly calendar, Gemini text parsing and explicit provider fallback.
@@ -17,4 +19,4 @@ Cloud evidence:
 
 These outcomes measure the browser-triggered download, not whether someone later opened the file. Cloud scoring and orchestration are live through an outbound Connect worker. The frontend is currently served locally on port 3002; a public submission URL still needs hosting.
 
-Camera-off mode uses a labeled stock portrait. Personal prerecorded performances and the optional fish opening, palm-held door and BYE recording are not included. Screenshots, gameplay data, photos and credentials are excluded from Git. Reproduction commands are in README.md.
+The earlier portrait stand-in has since been removed. See FEATURE-VERIFICATION.md for the drawing, capture and shared-room checks. Screenshots, gameplay data, photos and credentials are excluded from Git. Reproduction commands are in README.md.

@@ -1,0 +1,71 @@
+# Two-feature verification
+
+Verified locally on 21 December 2026, Node 24.13.0, Inngest SDK 4.28.1,
+Dev Server 1.58.0, and headless Microsoft Edge. All orchestration used the real
+Inngest scheduler, with no mock workflow or browser-driven scene progression.
+
+## Passed
+
+- 13 unit tests: retry-safe writes, rollback, authorization, drawing/path
+  validation, hourly room identity, duplicate-device claims, 200-tile snapshots
+  including the viewer, ghost opt-in persistence, calendar and notetaker fallback.
+- Production build and JavaScript syntax checks.
+- Two separate browser contexts opened `/` and joined the same hourly public
+  room. A shared `/room/<code>` also worked. One Leave prompted both browsers
+  to wave. H in the other browser cancelled both exits and displayed the same
+  named spotlight. Decline resumed a shared successful exit.
+- Browser refresh restored the Realtime connection and current room snapshot.
+  Mobile had no horizontal overflow. A second tab of the same identity was
+  rejected by the actual `NonRetriableError` admission function.
+- A minutes download in one browser produced a true local outcome attributed
+  to the original whole-room experiment. All twelve primitive categories
+  were recorded in the room state after exercising duplicate-tab rejection.
+- The final 100-client load script completed in **118 seconds**: **898** HTTP
+  requests, **1,395** pushed Realtime messages, **100** goodbyes fanned out,
+  **32** chat batches, maximum **3** speakers, **0** missing waves, and **1**
+  shared exit cancellation. Every request succeeded. The script also asserted
+  that the person clicking Leave was the first real speaker. Clients sent
+  presence heartbeats throughout the run.
+- Synthetic moving video produced **11 distinct rendered copies**. Wi-Fi
+  pixels held exactly while its token stayed unchanged and advanced only when
+  the token changed. Capture selected ten moment categories, plus the delayed
+  original. A local microphone recording decoded successfully. Camera tracks
+  were released, drawing variations differed, and no media POST occurred.
+- Existing solo integration: all twelve primitives, eleven copy checkpoints,
+  three-speaker maximum, priority overtaking, scripted crash recovery, actual
+  exit-run cancellation, no-wave ending, unauthorized-read rejection and
+  download scoring still passed.
+- Existing private browser flow: W/H, keyboard mic hunt, server autoplay,
+  three downloads, refresh-preserved photo strip, post-exit cameo, desktop
+  and mobile all passed with no page errors or media uploads.
+
+Evidence JSON, screenshots and scheduler logs are ignored under `test-results/`.
+The earlier persisted local scheduler history was preserved in
+`data/dev-history-before-shared-rooms-20261221/` before starting a clean Dev
+Server, so the invalid sub-second-throttle test jobs are not resumed.
+Run commands are in README.md. Room functions use the SDK's recommended blocking
+checkpoints; this removed the `run not found` errors observed with buffered
+checkpoints under bursts. The final Dev Server log still includes local
+pause-cleanup/socket-close warnings and the intentional duplicate-tab failure;
+the 100 load clients had no errors or missing goodbyes.
+
+## Remaining inputs and limits
+
+The team-recorded human MP3s have not been supplied. `public/voices/README.md`
+lists the required filenames. Mic-off playback stays silent with captions
+until those files exist. Optional microphone playback is fully local.
+
+Sam uses the user-supplied Eel Slap sprite footage, with attribution in
+`public/sam/README.md`. It is not a newly filmed teammate.
+
+Camera/model tests use synthetic media. Real-person gesture calibration and
+the precise half-blink/jaw-open selection still need a human camera check.
+If face detection fails, the UI identifies its real-frame motion fallback.
+
+The new shared-room flow was verified on the local scheduler, not with a Cloud
+load run. Its Agent Evals outcome was measured locally; Cloud scoring uses the
+existing SDK integration and is not claimed as newly verified here.
+
+The tested deployment is one Node process with persistent SQLite. Before
+multiple app instances, migrate room state, solo state, idempotency records,
+credentials and rate limits together to a shared hosted transactional store.

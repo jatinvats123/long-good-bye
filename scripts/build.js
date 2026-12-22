@@ -1,4 +1,10 @@
-import { cp, mkdir } from 'node:fs/promises';
+import { cp, mkdir,rm } from 'node:fs/promises';
+import { resolve,dirname,basename } from 'node:path';
+await import('./realtime-build.js');
+await import('./avatar-build.js');
+const output=resolve('dist');
+if(dirname(output)!==resolve('.')||basename(output)!=='dist')throw Error('Build output must stay inside this project.');
+await rm(output,{recursive:true,force:true});
 await mkdir('dist/vendor', { recursive: true });
 for (const path of ['index.html', 'shared.js', 'src']) await cp(path, 'dist/' + path, { recursive: true });
 await cp('public', 'dist', { recursive: true });

@@ -5,7 +5,6 @@ export class Features{
  constructor({getState,getSession,action,start,api,camera,sound,error}){
   Object.assign(this,{getState,getSession,action,start,api,camera,sound,error});
   this.photos=new Map();this.config={dashboardBase:'http://localhost:8288',mode:'inngest-dev'};this.lastTrace=0;this.lastHeartbeat=0;this.proximity=0;
-  this.guest=new Image();this.guest.src='/guest.jpg';
  }
  mount(){
   $('#fast-forward').onclick=()=>this.action('fast');
@@ -43,11 +42,9 @@ export class Features{
    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=300;
    const ctx=canvas.getContext('2d'),video=this.camera.video;
    if(this.camera.active&&video.readyState>=2){
-    ctx.save();ctx.translate(480,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,480,300);ctx.restore();
-   }else if(this.guest.complete&&this.guest.naturalWidth){
-    const img=this.guest,scale=Math.max(480/img.width,300/img.height);
-    ctx.drawImage(img,(480-img.width*scale)/2,(300-img.height*scale)/2,img.width*scale,img.height*scale);
-   }else{ctx.fillStyle='#304331';ctx.fillRect(0,0,480,300);ctx.fillStyle='#def0cd';ctx.font='24px Arial';ctx.fillText('Camera-off gameplay',25,150);}
+    const name=({trying:'idle',still:'awkward',floor:'away',free:'wave'})[cue.id],moment=this.camera.moments[name]?.[0]?.canvas||video;
+    ctx.save();ctx.translate(480,0);ctx.scale(-1,1);ctx.drawImage(moment,0,0,480,300);ctx.restore();
+   }else this.camera.portrait.draw(canvas,'you');
    ctx.fillStyle='#16281dcc';ctx.fillRect(0,270,480,30);ctx.fillStyle='#e0efcf';ctx.font='12px Arial';
    ctx.fillText(s.phase+' · '+Math.round((Date.now()-s.createdAt)/1000)+' seconds',12,289);
    this.photos.set(cue.id,{canvas,caption:cue.caption,camera:this.camera.active});
@@ -81,7 +78,7 @@ export class Features{
    tile.dataset.action=t?.action||'waiting';
    if(s.crashed?.[p.id]){tile.dataset.action='crashed';tile.classList.add('copy-crashed');}else tile.classList.remove('copy-crashed');
    let action=tile.querySelector('.tile-action');if(!action){action=document.createElement('span');action.className='tile-action';tile.append(action);}
-   action.textContent=s.crashed?.[p.id]?'Crashed · retrying step':t?.action||'Waiting';
+   action.textContent=s.crashed?.[p.id]?'Crashed · retrying step':(t?.action||'Waiting')+(p.id==='wifi'&&Number.isInteger(t?.frameToken)?' · frame '+t.frameToken:'');
    const wave=tile.querySelector('.tile-reaction');if(wave)wave.hidden=t?.action!=='wave';
    const bubble=tile.querySelector('.tile-bubble');if(bubble)bubble.textContent=t?.action==='bye'?t.line||'…':'';
    const name=tile.querySelector('.tile-tag');if(name&&s.phase==='mic-hunt'&&p.id==='lunch')name.textContent=s.mic.muted?'MIC MUTED':'SOMEONE IS EATING';

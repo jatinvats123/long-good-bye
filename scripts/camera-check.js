@@ -9,7 +9,7 @@ const errors=[];const posts=[];
 page.on('pageerror',e=>errors.push(e.message));
 page.on('request',r=>{if(r.method()==='POST')posts.push({url:r.url(),bytes:(r.postData()||'').length});});
 try{
- await page.goto('http://127.0.0.1:3001',{waitUntil:'domcontentloaded'});
+ await page.goto('http://127.0.0.1:3001/?private=1',{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'Use my camera'}).click();
  await page.waitForFunction(()=>document.querySelector('#mode-label').textContent.startsWith('CAMERA ON'),{},{timeout:25000});
  await page.waitForFunction(()=>!document.querySelector('#camera-toggle').disabled,{},{timeout:25000});
@@ -25,7 +25,7 @@ try{
  await page.addInitScript(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError');};});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'Use my camera'}).click();
- await page.getByText('Camera declined. The stand-in is happy to cover.').waitFor();
+ await page.getByText('Camera declined. Your drawing will take the call.').waitFor();
  assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('camera-active')),false);
  console.log(JSON.stringify({ok:true,localModelInitialized:true,syntheticCamera:true,cameraReleased:true,videoUploads:posts.length,denialFallback:true,errors}));
 }finally{await browser.close();}

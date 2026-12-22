@@ -31,7 +31,7 @@ export function change(id,key,fn) {
     const s=read(id);
     if(!s){db.exec('COMMIT');return null;}
     if(db.prepare('INSERT OR IGNORE INTO changes VALUES(?,?)').run(id,key).changes){
-      fn(s);db.prepare('UPDATE meetings SET state=? WHERE id=?').run(JSON.stringify(s),id);
+      fn(s);s.revision=(s.revision||0)+1;db.prepare('UPDATE meetings SET state=? WHERE id=?').run(JSON.stringify(s),id);
     }
     db.exec('COMMIT');return s;
   }catch(e){db.exec('ROLLBACK');throw e;}
@@ -48,8 +48,9 @@ export function tileAction(s,id,action,runId,extra={}){
   if(['complete','expired','alone'].includes(s.phase))return;
   s.tileStates??={};
   const tile=s.tileStates[id]??{id,history:[],waveCount:0};
+  tile.id=id;tile.history??=[];tile.waveCount??=0;
   if(!s.tiles.includes(id))s.tiles.push(id);
-  if(action==='wave')tile.waveCount++;
+  if(action==='wave'){tile.waveCount++;tile.waveAt=Date.now();}
   Object.assign(tile,{action,actionAt:Date.now(),runId,...extra});
   tile.history.push({action,runId,at:tile.actionAt});
   s.tileStates[id]=tile;

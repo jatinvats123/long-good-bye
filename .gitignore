@@ -5,6 +5,7 @@ dist/
 .env.*
 !.env.example
 public/vision/
+public/vendor/
 playwright-report/
 test-results/
 *.log

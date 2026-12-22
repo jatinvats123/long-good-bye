@@ -26,3 +26,22 @@ export const PRIMITIVES=[
  ['Agent Evals','Corporate vs Brutally Honest minutes, scored by a real download outcome.']
 ];
 export const TERMINAL=['complete','expired','alone'];
+
+// Playback is local. A run issues actions and Wi-Fi frame tokens; these values
+// describe how to render them, never when a copy gets its turn.
+export const COPY_MEDIA={
+ frozen:{moment:'awkward',still:true,variation:'frozen',rate:0,pitch:0},
+ muted:{moment:'mouth',variation:'muted',rate:.85,pitch:-2,silent:true,delayMs:120},
+ enthusiast:{moment:'wave',variation:'enthusiast',rate:2,pitch:5,delayMs:80},
+ phone:{moment:'away',variation:'sideways',rate:1.1,pitch:2,delayMs:320},
+ last:{moment:'delayed',variation:'tiny',delayMs:4000,rate:.7,pitch:-5},
+ wifi:{moment:'fidget',variation:'pixelated',rate:1,pitch:-3,tokenOnly:true},
+ echo:{moment:'echo',variation:'duplicated',rate:1,pitch:3,debounced:true},
+ polite:{moment:'idle',variation:'polite',rate:.9,pitch:1,delayMs:250},
+ lunch:{moment:'lunch',variation:'lunch',rate:1.2,pitch:-1,delayMs:500},
+ overachiever:{moment:'urgent',variation:'urgent',rate:1.3,pitch:4,delayMs:700},
+ boss:{moment:'boss',variation:'boss',rate:.8,pitch:-4,delayMs:900}
+};
+export const ROOM_TILE_CAP=200;
+export const AVATAR_DEFAULT={shape:0,hair:0,accessory:0};
+export const DRAW_COLORS=['#e4edc8','#e7bc94','#a7c9c0','#d1b4dc','#252e29'];

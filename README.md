@@ -16,6 +16,42 @@ npm run dev
 
 Open [localhost:3001](http://localhost:3001). Both the Express app and actual Inngest Dev Server run. The [local dashboard](http://localhost:8288) shows real executions.
 
+The default URL joins the current hourly public room, titled “Standup HH:00 UTC”. Share `/room/your-code` for a friend room. **Private meeting**, or `/?private=1`, keeps the original solo flow. No display-name or chat text input is available.
+
+## Personal moments and shared rooms
+
+- Camera capture uses a rolling 20-second, 8 fps, 320 × 200 buffer in memory from the host scene. FaceLandmarker scores half-blinks and jaw opening for the awkward still; mouth, looking-away, idle and motion scores select other moments. Insufficient camera movement cannot manufacture new performances. A missing face model falls back to actual motion frames and says so.
+- `shared.js` defines copy media behavior; `src/media.js` renders local moments. Frozen holds the selected still, muted stays silent, enthusiast runs the wave at 2×, phone crops sideways, and the old laptop follows the original by four seconds. Wi-Fi accepts only Inngest frame tokens; its 1-second throttle uses the scheduler’s supported granularity. Echo’s debouncer releases a one-second local clip repeated three times.
+- Camera off: after Leave, draw with mouse or touch for five seconds, or choose face, hair and accessory in three clicks. Copies transform that drawing and replay the coordinate-only wave. Real photo-strip frames stay in browser session storage; recordings stay in memory. Closing the tab releases them.
+- Optional **Record my bye** requests microphone access for at most three seconds. Web Audio applies each copy’s delay, playback rate and detune. Leave unlocks sound, with a visible mute toggle. Long goodbyes layer local voice loops under “Your exit is important to us.” Missing human voice files stay silent with captions.
+- Room admission is throttled by room. Visitors get server-generated kind names. One Leave checkpoints the roster and fans out one run per person, waits for individual debounced waves, invokes unmute, releases a priority speaking queue with three slots per room, and writes fixed “Bye!” messages in real batches.
+- Any participant’s H key or camera hand cancels the shared durable exit attempt and opens their named spotlight. Whole-room minutes use an invoked notetaker and Agent Evals experiment; a download from anyone scores that original round. Local development measures the outcome without pretending to submit a Cloud score.
+- State uses v4 `step.realtime.publish`; the plain JS frontend bundles `subscribe` from `inngest/realtime`. An authorized endpoint issues a scoped key and API base URL. The browser subscribes before obtaining its initial/reconnect snapshot and applies ordered revisions. There is no state polling. Heartbeats only refresh presence; Inngest expires disconnected visitors.
+- At most 200 tiles render, including local copies. Extra people appear as “+N more trying to leave”. Numeric drawing/wave schemas, payload limits, per-person action limits and admission limits reject media and free text. A second tab is rejected by a real `NonRetriableError` admission run.
+- Ghosts are saved only after explicit end-screen opt-in: drawing, kind name and wave coordinates, for 24 hours. A lone visitor sees labeled recent ghosts; a second real visitor replaces them.
+
+## Media still needed
+
+The supplied Eel Slap strips are wired into `public/sam/` as the host, following the user’s replacement asset. These are not a filmed teammate. The team’s human “bye” recordings have **not** been supplied. Add the named MP3s listed in [public/voices/README.md](public/voices/README.md) to complete mic-off voice playback. No synthetic or stock voices are substituted.
+
+## Feature verification
+
+```sh
+npm test
+npm run build
+node scripts/rooms-browser-check.js
+node scripts/load-rooms.js
+node scripts/media-check.js
+node scripts/browser-check.js
+node scripts/api-check.js
+```
+
+The browser/load checks require the actual app and Inngest Dev Server. `CLIENTS` defaults to 100 and `TEST_BASE` defaults to localhost:3001 for the room load script. `INNGEST_EPHEMERAL=1 npm run dev` uses fresh scheduler state for isolated tests. See [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
+
+SQLite continues to support one application instance with a persistent volume. The 100-client room test runs on that configuration. Before adding a second server instance, migrate **both** room and solo state, idempotency records, admission credentials and action limits to a shared hosted transactional store; do not deploy separate SQLite copies. No hosted-store credentials were supplied and no additional server instance is required for this tested load.
+
+The current SDK subscription interface was checked against the [v4 subscription reference](https://www.inngest.com/docs/reference/typescript/realtime/subscribing) and the installed 4.28.1 SDK. Throttle granularity follows the [current throttle documentation](https://www.inngest.com/docs/durable-execution/flow-control/throttling).
+
 A normal playthrough targets about two minutes. Fast-forward sends an event that wakes current pacing waits and shortens future waits. It preserves executed checkpoints. “Watch it play itself” runs an Inngest autoplay worker that sends the same inputs as a player. The browser never schedules a copy's actions.
 
 If Cloud handoffs have already consumed a minute, the speaking workers use shorter turns to keep the meeting moving. Player input windows stay available.
@@ -29,7 +65,7 @@ If Cloud handoffs have already consumed a minute, the speaking workers use short
 - Every scene works with camera off. No microphone permission is required.
 - Sound is opt-in. Audio filtering follows cursor proximity. The server decides whether a mic was actually muted and when quiet is accepted.
 
-Camera-off mode currently uses a labeled stock portrait. Your own filmed performances, fish opening, palm-held door and BYE recording are not included in this iteration.
+Camera-off mode uses your five-second drawing or a three-click avatar. No stock player image is included. The eleven copies reuse only your own local media.
 
 **Live evidence and sabotage**
 
@@ -58,7 +94,7 @@ An intentional duplicate failure and optional crash errors in the scheduler are 
 | Batching | Reply acknowledgements, chat bursts and live public counters use separate batchEvents functions. |
 | Agent Evals | group.experiment runs one Corporate or Brutally Honest notetaker. A deferred function waits for a real minutes/photo download input and scores the original experiment run. |
 
-An executing server-side speaking step occupies concurrency capacity. The visual state is written by that run. Browser timers are only transport polling, video sampling and presentation interpolation. No CSS animation or frontend timeout advances a tile.
+An executing server-side speaking step occupies concurrency capacity. The visual state is written by that run. Browser timers handle media sampling, presentation interpolation, presence heartbeats and reconnect backoff. Room and private state arrive through Inngest Realtime, with one snapshot on connection or recovery. No CSS animation or frontend timeout advances a tile.
 
 The reply and repair functions share one keyed lane per copy. Speaking uses a separate meeting key with three slots, so priority compares requests from the same meeting. A readiness barrier releases an actual burst of speaking events; the urgent request enters after a real speaker starts. This makes the queue visible even over a slower Cloud connection. Inngest still chooses the queued work's execution order.
 
@@ -131,6 +167,6 @@ Camera permission requires HTTPS or localhost. Running npm run cloud locally ver
 
 [Inngest deferred scoring](https://www.inngest.com/docs/agent-evals/deferred-scoring), [experiments](https://www.inngest.com/docs/agent-evals/experiments), [Connect](https://www.inngest.com/docs/durable-execution/deploying-functions/connect), [Google text generation](https://ai.google.dev/api/generate-content).
 
-The temporary portrait comes from [Unsplash](https://images.unsplash.com/photo-1506794778202-cad84cf45f1d), under the [Unsplash license](https://unsplash.com/license). It is a stock stand-in. Fonts use Google Fonts with system fallbacks. MediaPipe assets are served locally.
+The user supplied [Eel Slap](https://eelslap.com/) sprite footage for Sam, attributed in public/sam/README.md. It is existing host footage, not a teammate recording. Fonts use Google Fonts with system fallbacks. MediaPipe assets are served locally.
 
 Built for [Inngest × CodeTV's 12 Days of Weird Workflows](https://www.inngest.com/12-days-of-workflows#build-a-thon).

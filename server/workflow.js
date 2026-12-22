@@ -4,6 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { PARTICIPANTS,TERMINAL } from '../shared.js';
 import { read,change,log,transition,tileAction,counterBatch } from './store.js';
 import { writeMinutes } from './notetaker.js';
+import { createRoomFunctions } from './rooms-workflow.js';
+import { privateChannel } from './channels.js';
 
 export const local=process.argv.includes('--dev')||process.env.INNGEST_DEV==='1';
 export const inngest=new Inngest({id:'the-long-goodbye',isDev:local,checkpointing:{bufferedSteps:2,maxInterval:'1s'},middleware:[scoreMiddleware()]});
@@ -16,7 +18,11 @@ const seconds=(id,n,fast=1)=>read(id)?.controls.fast?fast:n;
 // A slow Cloud handoff should not lengthen every speaking turn as well.
 // Each actual speaking step still holds its scheduler slot for 3–5 seconds.
 const speakingSeconds=id=>seconds(id,Date.now()-(read(id)?.createdAt||Date.now())>=60000?3:5,3);
-const effect=(step,id,name,fn)=>step.run(name,()=>{change(id,name,fn);return true;});
+const effect=async(step,id,name,fn)=>{
+ const state=await step.run(name,()=>{const s=change(id,name,fn);if(!s)return null;const{experiment,...safe}=s;return safe;});
+ if(state)await step.realtime.publish('push-'+name,privateChannel(id).state,state);
+ return state;
+};
 async function pace(step,id,name,n,fast=1){
  // This read chooses the parameters of a durable wait. The wait itself is
  // checkpointed by Inngest; reading speed does not create another job.
@@ -25,6 +31,7 @@ async function pace(step,id,name,n,fast=1){
 }
 async function openPhase(step,id,phase,extra={}){
  const version=await step.run('phase-'+phase,()=>change(id,'phase-'+phase,s=>{if(transition(s,phase))Object.assign(s,extra);})?.phaseVersion);
+ await step.realtime.publish('push-phase-'+phase,privateChannel(id).state,await step.run('read-phase-'+phase,()=>{const{experiment,...s}=read(id);return s;}));
  await step.sendEvent('autoplay-'+phase,event(id,'auto.phase',{phase,version}));
 }
 async function waitInput(step,id,name,field,n,fast=3){
@@ -121,11 +128,14 @@ const quiet=inngest.createFunction({id:'wait-for-quiet',triggers:{event:'goodbye
 });
 const echo=inngest.createFunction({id:'debounce-the-echo',triggers:{event:'goodbye/echo'},cancelOn:cancel,debounce:{key,period:'2s',timeout:'5s'}},
  async({event:e,step,runId})=>effect(step,e.data.meetingId,'echo-'+runId,s=>{
+ s.tileStates.echo??={};s.tileStates.echo.echoAt=Date.now();
  s.echo={at:Date.now(),line:'Bye… bye… bye.',runId};log(s,[8],'Three echo requests settled into this single reply.',runId,'echo');
 }));
-const wifi=inngest.createFunction({id:'hotel-wifi-throttle',triggers:{event:'goodbye/wifi.probe'},cancelOn:cancel,throttle:{limit:1,period:'4s',burst:1,key}},
+const wifi=inngest.createFunction({id:'hotel-wifi-throttle',triggers:{event:'goodbye/wifi.probe'},cancelOn:cancel,throttle:{limit:1,period:'1s',burst:1,key}},
  async({event:e,step,runId})=>effect(step,e.data.meetingId,'packet-'+e.data.packet,s=>{
  s.wifi={packet:e.data.packet,at:Date.now(),runId};log(s,[7],'Hotel Wi-Fi delivered a queued probe. Throttle controls starts.',runId,'wifi');
+ s.tileStates.wifi??={};s.tileStates.wifi.frameToken=e.data.frame??((s.tileStates.wifi.frameToken||0)+1);
+ log(s,[7],'Released local Wi-Fi frame token '+s.tileStates.wifi.frameToken+'.',runId,'wifi');
 }));
 const unmute=inngest.createFunction({id:'find-unmute-button',triggers:{event:'goodbye/unmute.find'},retries:1},
  async({event:e,step,runId})=>{
@@ -159,6 +169,7 @@ const speaker=inngest.createFunction({
    x.speaking={id:tileId,line:tile.line,at:Date.now()};
    log(x,tile.priority?[6,10]:[6],tile.priority?'Priority '+tile.priority+': '+tile.name+' took the next available slot.':tile.name+' is speaking in one of three slots.',runId,tileId);
   });
+  if(s){const{experiment,...safe}=s;await inngest.realtime.publish(privateChannel(id).state,safe);}
   const started=s?.tileStates[tileId]?.actionAt||Date.now();
   // The server-side speaking step occupies real concurrency capacity. Browser
   // animation never decides when a speaker starts or finishes.
@@ -306,8 +317,11 @@ const downloadScorer=createDefer(inngest,{id:'score-real-download',retries:3},as
  });
 });
 const host=inngest.createFunction({id:'host-acknowledges-exit',triggers:{event:'goodbye/host.requested'},cancelOn:cancel},
- async({event:e,step})=>{
- await pace(step,e.data.meetingId,'host-looks-up',4,1);
+ async({event:e,step,runId})=>{
+ for(const frame of[0,24,48,72]){
+  await effect(step,e.data.meetingId,'sam-frame-'+frame,s=>{s.samFrame=frame;s.samAt=Date.now();});
+  await step.sleep('sam-reaction-'+frame,'1s');
+ }
  await step.sendEvent('host-responds',event(e.data.meetingId,'player.input',{action:'host',source:'host'}));
 });
 const meeting=inngest.createFunction({id:'leave-one-meeting',triggers:{event:'goodbye/started'},cancelOn:cancel,retries:2},
@@ -326,7 +340,8 @@ const meeting=inngest.createFunction({id:'leave-one-meeting',triggers:{event:'go
  // The boss request goes first; the scheduler decides actual execution order.
  await step.sendEvent('fan-out-the-goodbyes',PARTICIPANTS.map((p,i)=>({id:id+'-reply-'+p.id,...event(id,'reply.queued',{tileId:p.id,index:i,priority:p.priority})})));
  await step.sendEvent('test-the-frozen-device',event(id,'reply.queued',{tileId:'frozen',duplicate:true}));
- await step.sendEvent('open-hotel-wifi',[0,1,2].map(i=>event(id,'wifi.probe',{tileId:'wifi',packet:'initial-'+i})));
+ await step.sendEvent('open-hotel-wifi',Array.from({length:32},(_,i)=>event(id,'wifi.probe',{tileId:'wifi',packet:'initial-'+i,frame:i})));
+ await step.sendEvent('start-the-real-echo',event(id,'echo',{tileId:'echo',echoId:'initial'}));
  await step.sendEvent('chat-burst',[
   'Thanks everyone!','Great sync.','Dropping for another call.','Can someone send the minutes?'
  ].map(text=>event(id,'chat',{text})));
@@ -387,4 +402,4 @@ async function expire(step,id,stage){
  await effect(step,id,'expired-'+stage,s=>{if(!closed(s)){s.phase='expired';s.endingReady=true;log(s,[],'Meeting timed out at '+stage+'.');}});
  await step.sendEvent('remove-expired-presence',event(id,'counter',{kind:'left'}));
 }
-export const functions=[meeting,host,input,autoplay,settleWave,quiet,echo,wifi,unmute,speaker,reply,dispatch,crash,attendance,chat,liveCounters,exitTimer,secretary,downloadScorer];
+export const functions=[meeting,host,input,autoplay,settleWave,quiet,echo,wifi,unmute,speaker,reply,dispatch,crash,attendance,chat,liveCounters,exitTimer,secretary,downloadScorer,...createRoomFunctions(inngest,{local})];
