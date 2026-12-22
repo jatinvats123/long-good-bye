@@ -26,13 +26,14 @@ export class Theatre{
   }catch{this.flat();}
  }
  flat(){this.show=null;document.body.classList.remove('has-3d');document.body.classList.add('no-3d','is-ready');}
- // {phase, tiles, replies, crashed, deadline, samFrame, people, floor}
+ // {phase, tiles, replies, crashed, deadline, samFrame, people, floor, recap, dark}
+ // recap: the ending shows all twelve features. dark: boxes whose feature never ran.
  // people: real visitors by box, public lobby only. floor: whoever holds it.
  update(next){Object.assign(this,next);this.apply();}
  local(){return this.camera.active||Boolean(this.camera.portrait.value?.strokes?.length);}
  apply(cut=false){
   const s=this.show;if(!s)return;const portrait=this.camera.portrait.value;
-  s.go(SCENE[this.phase]||'lobby',{cut});s.reduced=reduced.matches;
+  s.go(this.recap&&this.phase==='complete'?'recap':SCENE[this.phase]||'lobby',{cut});s.reduced=reduced.matches;
   // Centre stage: your 3D self, your webcam on a television, or whoever has the floor.
   const other=this.floor;s.label(other?'Guest':'You');
   if(other?.strokes?.length)s.you(null,this.guest??=Object.assign(document.createElement('canvas'),{width:640,height:400}));
@@ -53,7 +54,7 @@ export class Theatre{
   // Behind an open dialog a few pictures a second are plenty.
   this.beat=(this.beat||0)+1;const calm=document.querySelector('dialog[open]')?6:1;if(this.beat%(s.every*calm))return;
   const now=performance.now(),ms=now-this.last;this.last=now;
-  const v=this.view.getBoundingClientRect(),strip=document.querySelector('.strip').offsetHeight;s.safe={x:v.x,y:v.y,width:v.width,height:v.height};s.top=strip;
+  const v=this.view.getBoundingClientRect(),strip=Math.max(document.querySelector('.strip').offsetHeight,document.querySelector('#bulbs').getBoundingClientRect().bottom);s.safe={x:v.x,y:v.y,width:v.width,height:v.height};s.top=strip;
   const t=this.tiles||{};
   if(this.phase==='host'||this.phase==='boot'){if(this.sam.draw(this.reaction,this.samFrame||0))s.tvFresh=true;s.reaction=this.samFrame||0;s.items=samBeat(this.samFrame).of||0;}
   if(this.mirrorNeeded())this.camera.draw(mirror,0,true);
@@ -67,7 +68,7 @@ export class Theatre{
   const hunt=this.phase==='mic-hunt';
   if(seated)ORDER.forEach((id,i)=>{const p=this.people[i];s.pose(p?p.id:id,{present:Boolean(p),action:'waiting'});});
   else ORDER.forEach((id,i)=>{
-   const tile=t[id]||{},state={...tile,done:id!=='you'&&(tile.action==='leave'||Boolean(this.replies?.includes(id))),crashed:Boolean(this.crashed?.[id])};
+   const tile=t[id]||{},state={...tile,done:id!=='you'&&(tile.action==='leave'||Boolean(this.replies?.includes(id))),crashed:Boolean(this.crashed?.[id]),dark:Boolean(this.dark?.has(id))};
    if(hunt){const r=s.rect(i);if(r)state.near=this.near(r);state.focus=Boolean(document.activeElement?.closest?.('.tile')?.dataset.box===String(i));}
    s.pose(id,state);
   });

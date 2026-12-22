@@ -20,6 +20,7 @@ export const SHOTS={
  spotlight:{...base,back:1,pelmet:1,at:[0,6.3,2],size:[16.5,12.2],tall:[10.4,12.4],sun:.1,key:.28,env:.14,spot:1.05,house:0,audience:1,boxes:0},
  leaving:{...base,back:1,pelmet:1,at:[0,7.0,2],size:[16.5,13.2],tall:[10,14],sun:.1,key:.4,env:.18,spot:.85,house:0,exit:1,boxes:0},
  complete:{...base,at:[0,8.2,0],size:[17.2,17.6],tall:[13.2,16.8],finale:1,prize:1,house:.8},
+ recap:{...base,at:[0,7.5,0],tallAt:[0,9.7,0],size:[20.7,13.0],tall:[15.5,17.2],layout:'wall',pelmet:0,you:0,sun:.8,key:2.5,env:.7,house:.6,floor:.7},
  alone:{...base,at:[0,7.6,0],size:[26,13],tall:[12,13.5],sun:0,key:.55,env:.2,spot:.8,house:0,floor:.5},
  expired:{...base,at:[0,7.6,0],size:[26,13],tall:[12,13.5],sun:.05,key:.7,env:.24,spot:.7,house:0,floor:.6}
 };
@@ -183,16 +184,17 @@ export class Show{
    else if(this.name==='wave'){light=.8;power=.55;mode=2;}
    else if(this.name==='countdown'||this.name==='complete'){light=1;power=1;mode=1;}
    else if(this.name==='hunt'){light=Math.max(.16,st.near??.16);power=(st.near??0)>.75?.9:.05;mode=(st.near??0)>.75?2:0;if(st.focus){light=1;power=1;}}
+   else if(this.name==='recap'){light=st.dark?.2:1;power=st.dark?0:1;mode=2;}
    else if(wall){light={waiting:.40,unmute:.78,wave:1,queued:.72,bye:1,leave:.56}[a]??.4;if(b.id==='you')light=.92;power={bye:1,wave:.35,unmute:.15,leave:.28,queued:.12}[a]??0;if(b.id==='you')power=.35;mode=a==='bye'?1:0;if(st.crashed){light=.3+.6*(Math.sin(this.time*31)>.2?1:0);power=light>.5?1:0;}}
    if(empty&&!visitor)light=this.name==='expired'?.25:.14;if(visitor&&this.name==='lobby'){light=1;power=1;}
-   b.want=light;b.done=Boolean(st.done)&&wall;b.bulbs.set({mode,power:damp(b.bulbs.uniforms.uPower.value,power,9,dt)});b.update(dt);
+   b.want=light;b.done=Boolean(st.done)&&wall&&this.name!=='recap';b.bulbs.set({mode,power:damp(b.bulbs.uniforms.uPower.value,power,9,dt)});b.update(dt);
    if(!empty&&b.slot)this.act(b,st,a,dt);
   });
  }
  act(b,st,a,dt){
   if(b.slot.canvas){b.screen(b.slot.canvas);}
   if(b.wifi)b.wifi.arcs.forEach((x,i)=>x.material.emissiveIntensity=(Math.floor(this.time*1.6)%4)>i?.9:.02);
-  const c=b.actor;if(!c)return;const role=b.slot.role,party=this.name==='countdown'||this.name==='complete',greet=this.name==='lobby'&&st.present;
+  const c=b.actor;if(!c)return;const role=b.slot.role,party=this.name==='countdown'||this.name==='complete',greet=this.name==='lobby'&&st.present||this.name==='recap'&&!st.dark;
   const n={mouth:'rest',raise:[0,0],wave:.35,look:[0,0],tilt:0,brow:0,lid:0,frozen:false,blink:0,nod:0};
   if(a==='unmute'){n.look=[.45,-.55];n.brow=-.5;}
   if(a==='wave'){n.raise=[0,1];n.mouth='laugh';}

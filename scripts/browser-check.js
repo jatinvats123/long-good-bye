@@ -30,7 +30,8 @@ try{
  await page.getByRole('button',{name:'Crash a copy Retry one step'}).click();
  await page.getByRole('button',{name:'Close details'}).click();
  await page.screenshot({path:'test-results/03-live-runs.png',fullPage:true});
- assert.ok(await page.locator('.tile-tech .run-link').count()>0);
+ assert.ok(await page.locator('#bulbs .bulb.is-lit').count()>=6,'Bulbs light as features run');
+ await page.locator('#feature-card:not(.is-empty) h3').waitFor({timeout:10000});assert.equal(await page.locator('#bulbs .is-now').count(),1,'One feature is explained at a time');
  await untilPhase('mic-hunt');
  const culprit=page.getByRole('button',{name:'Mute You, eating lunch',exact:true});await culprit.focus();await page.keyboard.press('m');
  await page.screenshot({path:'test-results/04-mic-hunt.png',fullPage:true});
@@ -51,6 +52,9 @@ try{
   const downloaded=await promise;assert.equal(downloaded.suggestedFilename(),file);
  }
  await page.getByText('You, joined from phone',{exact:true}).waitFor({timeout:15000});
+ await page.waitForFunction(()=>document.body.hasAttribute('data-recap')&&document.querySelectorAll('.is-recap .recap-plate').length===12,{},{timeout:20000});
+ await page.getByText('You lit all 12.',{exact:true}).waitFor({timeout:15000});
+ assert.equal(await page.locator('#bulbs .bulb.is-lit').count(),12);
  await page.screenshot({path:'test-results/06-ending.png',fullPage:true});
  await page.getByRole('button',{name:'Behind the goodbye'}).click();await page.screenshot({path:'test-results/07-details.png',fullPage:true});
  await page.getByRole('button',{name:'Close details'}).click();

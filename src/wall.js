@@ -8,7 +8,7 @@ export const COPIES=[{id:'you',name:'You',color:'#2f7fd6'},...PARTICIPANTS];
 export const mediaFrame=(label='Your camera or drawing')=>'<div class="media-frame"><canvas width="320" height="200" aria-label="'+esc(label)+'"></canvas></div>';
 const plate=(name,short)=>'<div class="tile-plate"><span class="tile-name">'+esc(name)+'</span><span class="tile-short" aria-hidden="true">'+esc(short)+'</span></div>';
 export function wall({attr='data-id',joined=false}={}){
- return '<div class="wall">'+COPIES.map((t,i)=>'<article class="tile kind-'+t.id+(joined||i===0?' joined':'')+'" '+attr+'="'+t.id+'" data-box="'+i+'" style="--tile:'+t.color+'">'+mediaFrame(t.name)+'<div class="tile-tech"></div><div class="tile-bubble"></div>'+plate(t.name,SHORT[t.id])+'</article>').join('')+'</div>';
+ return '<div class="wall">'+COPIES.map((t,i)=>'<article class="tile kind-'+t.id+(joined||i===0?' joined':'')+'" '+attr+'="'+t.id+'" data-box="'+i+'" style="--tile:'+t.color+'">'+mediaFrame(t.name)+'<div class="tile-bubble"></div>'+plate(t.name,SHORT[t.id])+'</article>').join('')+'</div>';
 }
 // Beside the podium the boxes only need short plates. Box one is Sam's seat.
 // In a public room real visitors sit down first, on gold plates, and copies of

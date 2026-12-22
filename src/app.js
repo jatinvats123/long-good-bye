@@ -9,6 +9,7 @@ import { Buzzer } from './buzzer.js';
 import { drawPortrait } from './portrait.js';
 import { icon } from './icons.js';
 import { esc,wall,wings,alone,madeFor } from './wall.js';
+import { Lights,featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s),stage=$('#stage'),panel=$('#panel'),controls=$('#controls');
 let state=null,session=null,phase='lobby',busy=false,lastSpeaking=null,joined=new Set(),restore=false,waveSent=false;
 const sound=new Sound(),sam=new Sam();let privateLive=null,heartbeatTimer=null;
@@ -16,8 +17,13 @@ Buzzer.sound=sound;
 const camera=new Camera($('#camera-source'),action=>sendAction(action),msg=>{setError(msg,false);updateCameraUI();if(room.active&&!camera.active)room.refresh();});
 const theatre=new Theatre({camera,sam});
 const extras=new Features({getState:()=>state,getSession:()=>session,action:sendAction,start:startMeeting,api,camera,sound,error:setError});
-const room=new Room({camera,sound,sam,theatre,error:setError,record:recordBye,scene:setScene,say:setCaption,privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
- phase=room.looking(s);state={...s,id:s.code,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
+// Bulbs, explaining card and the twelve-feature ending, for both kinds of game.
+const lights=new Lights({onRecap:()=>{
+ if(room.active)room.render();else setScene(phase,live(state));
+ stage.innerHTML=lights.wall();const head=$('#ending-head');if(head)head.outerHTML=lights.head('');panel.scrollTop=0;
+}});
+const room=new Room({camera,sound,sam,theatre,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
+ phase=room.looking(s);lights.watch({game:s.round?.id||s.code,trace:s.round?s.trace:[],since:s.startedAt||0,state:s,room:true});state={...s,id:s.code,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
 }});
 
 // Scenes with something to read put the controls beside the stage; the rest
@@ -27,7 +33,8 @@ const LIGHT={lobby:'On air',countdown:'Leaving soon',spotlight:'Exit cancelled',
 function setScene(name,extra={}){
  document.body.dataset.phase=name;document.body.dataset.layout=BESIDE.has(name)?'beside':'front';
  const light=$('#meeting-status');light.textContent=LIGHT[name]||'On air';light.dataset.state=['complete','alone','expired'].includes(name)?'off':name==='spotlight'?'stop':'on';
- theatre.update({phase:name,people:null,floor:null,tiles:{},...extra});
+ document.body.toggleAttribute('data-recap',name==='complete'&&lights.recapping);
+ theatre.update({phase:name,people:null,floor:null,tiles:{},recap:lights.recapping,dark:lights.dark,...extra});
 }
 let toastTimer=0;
 function setError(message,isError=true){const e=$('#error');clearTimeout(toastTimer);e.hidden=!message;e.textContent=message;e.classList.toggle('notice',!isError);if(message&&!isError)toastTimer=setTimeout(()=>{e.hidden=true;},6000);}
@@ -63,7 +70,7 @@ function renderLobby(){
  updateCameraUI();
 }
 function renderHost(){
- panel.innerHTML='<h2>One second. Sam is wrapping up.</h2><p>Ask to leave, or wait while Sam goes through the agenda.</p>';
+ panel.innerHTML='<h2>One second. Sam is wrapping up.</h2><p>Ask to leave, or wait while Sam goes through the agenda.</p>'+featureCard();
  stage.innerHTML='<div class="flat-sam"><canvas data-sam width="640" height="480" aria-hidden="true"></canvas></div>';
  controls.innerHTML=cameraKey()+'<p id="mode-label" class="fine"></p>';attachCamera();
  Buzzer.set({id:'host-button',lines:['Can I','go now?'],label:'Can I go now?',call:true,press:()=>sendAction('host')});
@@ -72,7 +79,7 @@ function renderHost(){
 function samSays(){setCaption(samBeat(state?.samFrame).line,'Sam');}
 function renderWave(){
  waveSent=false;
- panel.innerHTML='<h2>Wave goodbye to everyone</h2><p id="wave-how" role="status">'+waveHow()+'</p><div class="meter" id="wave-meter" role="img" aria-label="Wave-o-meter"><strong>Wave-o-meter</strong><div class="meter-bulbs">'+'<i></i>'.repeat(9)+'</div></div>';
+ panel.innerHTML='<h2>Wave goodbye to everyone</h2><p id="wave-how" role="status">'+waveHow()+'</p><div class="meter" id="wave-meter" role="img" aria-label="Wave-o-meter"><strong>Wave-o-meter</strong><div class="meter-bulbs">'+'<i></i>'.repeat(9)+'</div></div>'+featureCard();
  stage.innerHTML=wings()+alone();
  controls.innerHTML=cameraKey()+'<button id="escape-button" class="key is-quiet"><span>I really have to go</span></button><p class="fine">Keyboard: <kbd>W</kbd> or <kbd>Space</kbd></p>';attachCamera();$('#escape-button').onclick=()=>sendAction('escape');
  Buzzer.set({id:'wave-button',lines:['Wave','goodbye'],call:true,press:()=>sendAction('wave')});
@@ -80,7 +87,6 @@ function renderWave(){
 }
 function waveMeter(turns){const m=$('#wave-meter');if(m)m.style.setProperty('--lit',Math.min(9,turns*3));m?.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('is-lit',i<turns*3));}
 const board=(label,value,id)=>'<div class="board"><span>'+label+'</span><strong'+(id?' id="'+id+'"':'')+'>'+value+'</strong></div>';
-const ticker='<div class="ticker" id="ticker"><span>Inngest is running</span><p></p></div>';
 function renderGrid(){
  if(phase==='goodbyes')setCaption('Eleven copies of you would also like to say goodbye.');
  stage.innerHTML=wall();controls.innerHTML='';
@@ -88,11 +94,11 @@ function renderGrid(){
 }
 function renderGridPanel(){
  if(phase==='mic-hunt'){
-  panel.innerHTML='<h2>Someone left their mic on</h2><p id="hunt-hint"></p><div class="meter"><strong>Chew-o-meter</strong><div id="hunt-waveform" class="hunt-waveform" style="--signal:.1">'+'<i></i>'.repeat(13)+'</div><span id="signal-label">Quiet. Too quiet.</span></div>'+ticker;
+  panel.innerHTML='<h2>Someone left their mic on</h2><p id="hunt-hint"></p><div class="meter"><strong>Chew-o-meter</strong><div id="hunt-waveform" class="hunt-waveform" style="--signal:.1">'+'<i></i>'.repeat(13)+'</div><span id="signal-label">Quiet. Too quiet.</span></div>'+featureCard();
  }else if(phase==='wrap'){
-  panel.innerHTML='<h2>Sam is giving you your time back</h2>'+board('Goodbyes collected','11 / 11','farewell-counter')+ticker;
+  panel.innerHTML='<h2>Sam is giving you your time back</h2>'+board('Goodbyes collected','11 / 11','farewell-counter')+featureCard('card-count');
  }else if(phase==='countdown')panel.innerHTML='';
- else panel.innerHTML='<h2>Everyone wants to say goodbye</h2>'+board('Goodbyes collected','0 / 11','farewell-counter')+'<div class="next-up"><h3>Next to speak</h3><ol id="next-up"></ol></div>'+ticker;
+ else panel.innerHTML='<h2>Everyone wants to say goodbye</h2>'+board('Goodbyes collected','0 / 11','farewell-counter')+featureCard('card-count');
  if(phase==='countdown'){
   stage.innerHTML=wings()+alone();controls.innerHTML='<p id="countdown-banner" class="countdown-note">Leaving in <strong id="exit-seconds">12</strong></p><p class="fine">Keyboard: <kbd>H</kbd> to raise your hand</p>';
   Buzzer.set({id:'raise-button',lines:['Raise','hand'],press:()=>sendAction('raise')});setCaption('We did it. Nobody say anything else.');
@@ -106,9 +112,7 @@ function updateGrid(){
   if(visible&&!joined.has(t.id)){joined.add(t.id);sound.play('join');}
   el.classList.toggle('speaking',Boolean(state.activeSpeakers?.includes(t.id)));
  }
- const counter=$('#farewell-counter'),n=state.replies.length;if(counter){const text=n+' / 11';if(counter.textContent!==text){counter.textContent=text;if(n)sound.play('bell');}}
- const next=$('#next-up');if(next)next.innerHTML=(state.speakingQueue||[]).slice(0,3).map(t=>'<li>'+esc(t.name)+(t.priority?' <small>skips the line</small>':'')+'</li>').join('')||'<li class="is-empty">'+(state.replies.length?'Nobody is waiting. Enjoy it.':'Copies of you are finding the unmute button.')+'</li>';
- const latest=state.trace.at(-1),tick=$('#ticker p');if(tick&&latest)tick.innerHTML='<b>'+esc(PRIMITIVES[(latest.primitives?.[0]||1)-1]?.[0])+'</b> '+esc(latest.message)+' '+extras.runLink(latest.runId);
+ const counter=$('#farewell-counter'),n=state.replies.length;if(counter){const text=n+' / 11';if(counter.textContent!==text){counter.textContent=text;if(n)sound.play('bell');}const small=$('#card-count');if(small)small.textContent=text+' byes';}
  if(state.speaking?.id!==lastSpeaking){
   lastSpeaking=state.speaking?.id;
   if(state.speaking&&phase==='goodbyes'){const line=state.speaking.line;setCaption(line==='…'?'You are frozen. Yes, still.':line,PARTICIPANTS.find(p=>p.id===state.speaking.id)?.name||'');}
@@ -116,7 +120,7 @@ function updateGrid(){
 }
 function renderSpotlight(){
  sound.play('interrupt');
- panel.innerHTML='<h2>You raised your hand. Go ahead.</h2><p>Your goodbye wave was taken as a request to speak. The whole room is waiting.</p>';
+ panel.innerHTML='<h2>You raised your hand. Go ahead.</h2><p>Your goodbye wave was taken as a request to speak. The whole room is waiting.</p>'+featureCard();
  stage.innerHTML=alone();
  controls.innerHTML='<p class="fine">'+(camera.active?'Lower your hand, or press <kbd>Space</kbd>':'Keyboard: <kbd>Space</kbd>')+'</p>';
  Buzzer.set({id:'decline-button',lines:['I have','nothing','to add'],label:'I have nothing to add',call:true,press:()=>sendAction('decline')});
@@ -131,7 +135,7 @@ function renderComplete(){
  const elapsed=Math.max(1,Math.round(((state.finishedAt||Date.now())-state.createdAt)/1000));
  camera.stop();sound.play('win');
  stage.innerHTML=wings()+alone();
- panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2><p class="lead">You left the meeting.</p><div class="score"><div><strong>'+elapsed+'s</strong><span>to say goodbye</span></div><div><strong>'+state.tiles.length+'</strong><span>copies of you</span></div><div><strong>'+state.exitCount+'</strong><span>successful '+(state.exitCount===1?'exit':'exits')+'</span></div></div>'+
+ panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2>'+lights.head('You left the meeting.')+'<div class="score"><div><strong>'+elapsed+'s</strong><span>to say goodbye</span></div><div><strong>'+state.tiles.length+'</strong><span>copies of you</span></div><div><strong>'+state.exitCount+'</strong><span>successful '+(state.exitCount===1?'exit':'exits')+'</span></div></div>'+
  '<div class="prize"><h3>You’ve won a weekly recurring meeting!</h3><p>Mondays at 9 AM. It only reaches your calendar if you import it.</p><button id="download-calendar" class="key">'+icon('calendar')+'<span>Download the recurring event</span></button></div>'+
  '<canvas id="strip" class="photo-strip" width="1000" height="190" aria-label="Your four souvenir photos"></canvas>'+
  '<p id="notes-status" class="fine">The notetaker is finishing.</p><div id="phone-cameo" class="phone-cameo" aria-live="polite"></div><p id="scorer-status" class="fine"></p>';
@@ -154,7 +158,7 @@ const live=s=>({tiles:s.tileStates||{},replies:s.replies,crashed:s.crashed,samFr
 async function applyState(s){
  if(state?.id===s.id&&(s.revision||0)<(state.revision||0))return;
  const old=phase,before=state;state=s;phase=s.phase;await extras.observeCues(s,restore);camera.setPhase(phase);
- setScene(phase,live(s));
+ lights.watch({game:s.id,trace:s.trace,state:s});setScene(phase,live(s));
  $('#participant-count').textContent=people(phase==='complete'?0:phase==='alone'?1:1+s.tiles.length);
  if(old!==phase||restore){
   const first=restore||!GRID.includes(old);restore=false;
@@ -207,7 +211,7 @@ async function sendAction(action,payload={}){
  }catch(e){setError(e.message);}
 }
 function restart(){
- privateLive?.stop();clearInterval(heartbeatTimer);camera.stop();sound.release();extras.reset();session=null;state=null;phase='lobby';busy=false;joined=new Set();lastSpeaking=null;
+ privateLive?.stop();clearInterval(heartbeatTimer);camera.stop();sound.release();extras.reset();lights.reset();session=null;state=null;phase='lobby';busy=false;joined=new Set();lastSpeaking=null;
  sessionStorage.removeItem('long-goodbye-session');$('#participant-count').textContent='1 person';setError('');renderLobby();updateDetails();extras.update(null);extras.stats();
 }
 function updateDetails(){
@@ -252,11 +256,11 @@ const paintPerson=(canvas,portrait)=>drawPortrait(canvas.getContext('2d'),portra
 let lastTick=0;
 function animate(){
  requestAnimationFrame(animate);
- theatre.frame(paintPerson);
+ theatre.frame(paintPerson);lights.tick();
  if(room.active)room.animate();
  // Flat pictures are only drawn when there is no 3D stage to show them.
  else if(!theatre.show){
-  stage.querySelectorAll('.media-frame canvas').forEach((c,i)=>{const id=c.closest('[data-id]')?.dataset.id||'you';camera.draw(c,i,id==='you',state?.tileStates?.[id],id);});
+  stage.querySelectorAll('.media-frame canvas').forEach((c,i)=>{const at=c.closest('[data-id],[data-tile]')?.dataset,id=at?.id||at?.tile||'you';camera.draw(c,i,id==='you',state?.tileStates?.[id],id);});
   stage.querySelectorAll('[data-sam]').forEach(c=>sam.draw(c,state?.samFrame||0));
  }
  if(phase==='countdown'&&$('#exit-seconds')){const left=Math.max(1,Math.ceil(((state.exitDeadline||Date.now()+3000)-Date.now())/1000)),el=$('#exit-seconds');if(el.textContent!==String(left)){el.textContent=left;sound.play('tick');}}

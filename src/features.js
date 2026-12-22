@@ -1,4 +1,4 @@
-import { PARTICIPANTS,PRIMITIVES,TERMINAL } from '/shared.js';
+import { PARTICIPANTS,TERMINAL } from '/shared.js';
 import { posed,sunburst } from './avatar.js';
 import { drawPhotoStrip,missedShot } from './photos.js';
 import { icon } from './icons.js';
@@ -69,12 +69,9 @@ export class Features{
   $('#watch-mode').disabled=Boolean(s)&&TERMINAL.includes(s.phase);
   document.querySelectorAll('[data-sabotage]').forEach(b=>b.disabled=!active||['boot','host','wave'].includes(s.phase));
   if(!s)return;
-  const newest=s.trace.at(-1);
-  for(const p of[{id:'you',primitives:[12]},...PARTICIPANTS]){
+  for(const p of[{id:'you'},...PARTICIPANTS]){
    const tile=$('[data-id="'+p.id+'"]');if(!tile)continue;
-   const t=s.tileStates[p.id],latest=s.trace.findLast(r=>r.tileId===p.id),crashed=Boolean(s.crashed?.[p.id]);
-   put(tile.querySelector('.tile-tech'),'<b>'+PRIMITIVES[p.primitives[0]-1][0]+(p.id==='wifi'&&Number.isInteger(t?.frameToken)?', frame '+t.frameToken:'')+'</b>'+this.runLink(latest?.runId||t?.runId));
-   tile.classList.toggle('run-active',Boolean(s.activeSpeakers?.includes(p.id))||t?.action==='wave'||newest?.tileId===p.id);
+   const t=s.tileStates[p.id],crashed=Boolean(s.crashed?.[p.id]);
    tile.classList.toggle('copy-crashed',crashed);tile.classList.toggle('is-done',t?.action==='leave');
    tile.dataset.action=crashed?'crashed':t?.action||'waiting';
    const line=crashed?'Crashed. Retrying one step.':t?.action==='bye'?t.line||'…':'',bubble=tile.querySelector('.tile-bubble');if(bubble&&bubble.textContent!==line)bubble.textContent=line;

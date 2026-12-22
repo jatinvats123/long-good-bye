@@ -71,7 +71,7 @@ Camera-off mode uses your five-second drawing or a three-click avatar. No stock 
 
 **Live evidence and sabotage**
 
-Each copy shows the primitives it demonstrates, its server-issued action and a real run ID linking to Inngest. The side panel shows the speaking queue, batched chat and latest operation. The detailed drawer retains all twelve categories and the real trace.
+Twelve bulbs in the top bar light up as each Inngest feature really runs, and one short card explains them one at a time in plain words. At the end the twelve televisions show what every feature did in that game, counted from the trace; a dark one says how to light it. The drawer keeps the speaking queue, batched chat, latest operation, real run links and all twelve categories and the real trace.
 
 Cloud dashboard links require access to the project's Inngest account. The in-app trace remains visible to the person playing without dashboard access.
 

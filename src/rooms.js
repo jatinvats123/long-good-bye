@@ -1,16 +1,17 @@
-import { PRIMITIVES,ROOM_TILE_CAP } from '/shared.js';
+import { ROOM_TILE_CAP } from '/shared.js';
 import { Live } from './live.js';
 import { drawPortrait } from './portrait.js';
 import { Buzzer } from './buzzer.js';
 import { drawPhotoStrip } from './photos.js';
 import { icon } from './icons.js';
 import { esc,wall,wings,alone,madeFor } from './wall.js';
+import { featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s);
 const count=(n,one,many)=>n+' '+(n===1?one:many);
 const put=(el,html)=>{if(el&&el.html!==html){el.html=html;el.innerHTML=html;return true;}};
 
 export class Room{
- constructor({camera,sound,sam,theatre,error,onState,privateMeeting,record,scene,say}){Object.assign(this,{camera,sound,sam,theatre,error,onState,privateMeeting,record,scene,say});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';}
+ constructor({camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say}){Object.assign(this,{camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';}
  headers(){return{'Content-Type':'application/json','X-Person-Id':this.session.person,'X-Room-Token':this.session.token,'X-Join-Request':this.session.requestId};}
  async api(path,body){const r=await fetch('/api/rooms'+path,{method:body?'POST':'GET',headers:this.session?this.headers():{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Room unavailable.');return j;}
  async join(){
@@ -103,14 +104,15 @@ export class Room{
    if(phase==='lobby')stage.innerHTML=wings(['',...others.slice(0,11).map(m=>m.name+(m.ghost?' (ghost)':''))])+flat;
    else if(phase==='host')stage.innerHTML='<div class="flat-sam"><canvas data-sam width="640" height="480" aria-hidden="true"></canvas></div>';
    else if(grid){if(!stage.querySelector('[data-copy]'))stage.innerHTML=wall({attr:'data-copy',joined:true});}
+   else if(phase==='complete'&&this.lights.recapping){if(!stage.querySelector('.is-recap'))stage.innerHTML=this.lights.wall();}
    else stage.innerHTML=(phase==='spotlight'?'':wings())+flat;
    const heading={host:'Sam is wrapping up',wave:'Wave goodbye to the whole room',goodbyes:'Everyone wants to say goodbye',countdown:'',spotlight:floor?'Nobody is leaving yet':'The floor is yours'}[phase]??'One last goodbye';
    if(phase==='lobby')panel.innerHTML='';
    else if(phase==='complete'){
-    panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2><p class="lead">Everyone left the meeting.</p><div class="score"><div><strong>'+people+'</strong><span>'+(people===1?'person':'people')+' set free</span></div><div><strong>'+s.stats.fannedOut+'</strong><span>'+(s.stats.fannedOut===1?'goodbye':'goodbyes')+' fanned out</span></div><div><strong>'+s.stats.cancelled+'</strong><span>'+(s.stats.cancelled===1?'exit':'exits')+' cancelled</span></div></div><p id="room-notes-status" class="fine">'+(s.notes?'Minutes written by the '+(s.notes.source==='ai'?'AI notetaker.':'scripted notetaker.'):'The notetaker is finishing.')+'</p><div class="prize"><h3>Leave your ghost behind?</h3><p>Only your drawing and your wave stay here, for 24 hours.</p><button id="ghost-yes" class="key">'+icon('ghost')+'<span>Leave my ghost</span></button></div>';
+    panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2>'+this.lights.head('Everyone left the meeting.')+'<div class="score"><div><strong>'+people+'</strong><span>'+(people===1?'person':'people')+' set free</span></div><div><strong>'+s.stats.fannedOut+'</strong><span>'+(s.stats.fannedOut===1?'goodbye':'goodbyes')+' fanned out</span></div><div><strong>'+s.stats.cancelled+'</strong><span>'+(s.stats.cancelled===1?'exit':'exits')+' cancelled</span></div></div><p id="room-notes-status" class="fine">'+(s.notes?'Minutes written by the '+(s.notes.source==='ai'?'AI notetaker.':'scripted notetaker.'):'The notetaker is finishing.')+'</p><div class="prize"><h3>Leave your ghost behind?</h3><p>Only your drawing and your wave stay here, for 24 hours.</p><button id="ghost-yes" class="key">'+icon('ghost')+'<span>Leave my ghost</span></button></div>';
     $('#ghost-yes').onclick=async()=>{await this.action('ghost');$('#ghost-yes span').textContent='Ghost saved. Thank you.';$('#ghost-yes').disabled=true;};
    }else{
-    panel.innerHTML=(heading?'<h2>'+heading+'</h2>':'')+'<p id="room-prompt" role="status"></p>'+(grid?'<div class="ticker" id="ticker"><span>Inngest is running</span><p></p></div>':'')+(phase==='countdown'?'':this.people(shown,overflow));
+    panel.innerHTML=(heading?'<h2>'+heading+'</h2>':'')+'<p id="room-prompt" role="status"></p>'+(phase==='countdown'?'':featureCard())+(phase==='countdown'?'':this.people(shown,overflow));
    }
   }
   if(phase==='lobby')controlsTo(this.keys());
@@ -132,21 +134,20 @@ export class Room{
   put($('#speaking-queue'),members.filter(m=>['bye','queued'].includes(m.action)).slice(0,12).map(m=>'<li><span>'+(m.action==='bye'?'Speaking':'Queued')+'</span>'+esc(m.name)+'</li>').join('')||'<li class="empty-queue">Nobody is waiting to speak right now.</li>');
   put($('#chat-burst'),s.chat.map(m=>'<p>'+esc(m.name)+': Bye! <small>batched</small></p>').join('')||'<p>The chat has not caught up yet.</p>');
   const seen=new Set(s.primitives||s.trace.map(t=>t.primitive)),latest=s.trace.at(-1);$('#live-primitive-count').textContent=seen.size+' / 12 fired';$('#live-operation').textContent=latest?.message||'Connected to the shared room.';
-  const tick=$('#ticker p');if(tick&&latest)put(tick,'<b>'+esc(PRIMITIVES[(latest.primitive||1)-1]?.[0])+'</b> '+esc(latest.message));
   $('#watch-mode').disabled=$('#fast-forward').disabled=true;document.querySelectorAll('[data-sabotage]').forEach(b=>b.disabled=true);
  }
  animate(){
   if(!this.active||!this.state)return;const s=this.state,now=performance.now();
   if(!this.theatre.show){
    document.querySelectorAll('[data-copy] canvas').forEach((c,i)=>{const id=c.closest('[data-copy]').dataset.copy;this.camera.draw(c,i,id==='you',s.copies[id],id);});
+   document.querySelectorAll('[data-tile] canvas').forEach((c,i)=>{const id=c.closest('[data-tile]').dataset.tile;this.camera.draw(c,i,id==='you',s.copies[id],id);});
    document.querySelectorAll('.flat-you canvas').forEach(c=>{const floor=this.theatre.floor;if(floor)drawPortrait(c.getContext('2d'),floor,c.width,c.height);else this.camera.draw(c,0,true);});
    document.querySelectorAll('[data-sam]').forEach(c=>this.sam.draw(c,s.samFrame||0));
   }
   if(now-(this.painted||0)<80)return;this.painted=now;
   document.querySelectorAll('[data-copy]').forEach(tile=>{
-   const id=tile.dataset.copy,t=s.copies[id]||{};tile.dataset.action=t.action||'waiting';tile.classList.toggle('speaking',t.action==='bye');tile.classList.toggle('run-active',t.action==='bye'||t.action==='wave');
+   const id=tile.dataset.copy,t=s.copies[id]||{};tile.dataset.action=t.action||'waiting';tile.classList.toggle('speaking',t.action==='bye');
    const line=t.action==='bye'?t.line||'Bye!':'',bubble=tile.querySelector('.tile-bubble');if(bubble.textContent!==line)bubble.textContent=line;
-   if(id==='wifi'&&Number.isInteger(t.frameToken))put(tile.querySelector('.tile-tech'),'<b>Throttling, frame '+t.frameToken+'</b>');
   });
   document.querySelectorAll('.human canvas').forEach(c=>{const m=s.members[c.parentElement.dataset.person];if(m)drawPortrait(c.getContext('2d'),m.portrait,c.width,c.height,'',m.action==='wave'||m.ghost?m.wave:null,Date.now()-(m.actionAt||s.createdAt));});
   const left=$('#exit-seconds');if(left&&s.phase==='countdown'){const n=String(Math.max(1,Math.ceil(((s.exitDeadline||Date.now())-Date.now())/1000)));if(left.textContent!==n){left.textContent=n;this.sound.play('tick');}}
