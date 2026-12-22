@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
-import { visitor,publicCode,reserveJoin,requestRead,memberAuth,roomSnapshot,rateLimit,validPortrait,validWave,touch } from './rooms-store.js';
+import { visitor,publicCode,reserveJoin,requestRead,memberAuth,freeSeat,wasSeated,roomSnapshot,rateLimit,validPortrait,validWave,touch } from './rooms-store.js';
 import { roomChannel } from './channels.js';
 import { visitorIp } from './visitor-ip.js';
 
@@ -13,6 +13,7 @@ export function roomsApi(inngest){
   if(!/^[a-z0-9-]{3,48}$/.test(code)||typeof b.tab!=='string'||!/^[0-9a-f-]{36}$/.test(b.tab))return res.status(400).json({error:'Invalid room link.'});
   const v=visitor(b.visitorId,b.visitorToken);
   if(!rateLimit('join-person:'+v.id,12))return res.status(429).json({error:'One meeting tab at a time, please.'});
+  if(b.alone===true)freeSeat(code,v.id,b.tab);
   const request=reserveJoin(code,v.id,b.tab);
   const token=await inngest.realtime.token({channel:roomChannel(code),topics:['state','admission']});
   await inngest.send({id:request.id,name:'room/join',data:{room:code,requestId:request.id}});
@@ -27,7 +28,7 @@ export function roomsApi(inngest){
    req.joinStatus=r.status;
   }else req.joinStatus='admitted';req.person=person;next();
  });
- router.get('/:code',(req,res)=>{const state=roomSnapshot(req.params.code,req.person);res.json({state,status:req.joinStatus==='admitted'&&!state.members[req.person]?'expired':req.joinStatus});});
+ router.get('/:code',(req,res)=>{const state=roomSnapshot(req.params.code,req.person);res.json({state,status:req.joinStatus!=='admitted'||state.members[req.person]?req.joinStatus:wasSeated(req.params.code,req.headers['x-join-request'])?'expired':'waiting'});});
  router.post('/:code/subscription',async(req,res)=>{
   if(!rateLimit('subscription:'+req.person,30))return res.status(429).json({error:'Please wait before reconnecting.'});
   const c=roomChannel(req.params.code),token=await inngest.realtime.token({channel:c,topics:['state','admission']});res.json({key:token.key,apiBaseUrl:token.apiBaseUrl,channel:c.name,topics:['state','admission']});

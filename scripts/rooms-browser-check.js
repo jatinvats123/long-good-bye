@@ -20,6 +20,8 @@ try{
  const download=two.waitForEvent('download');await two.getByRole('button',{name:'Download the room minutes'}).click();await download;
  const late=await(await browser.newContext()).newPage();late.on('pageerror',e=>errors.push(e.message));await late.goto(url);await late.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:30000});assert.equal(await late.evaluate(()=>document.body.dataset.phase),'lobby','A new visitor must not land on an ending they did not play');assert.equal(await two.evaluate(()=>document.body.dataset.phase),'complete');await late.close();
  const duplicate=await a.newPage();duplicate.on('pageerror',e=>errors.push(e.message));await duplicate.goto(url);await duplicate.getByText('One you per meeting.',{exact:true}).waitFor({timeout:30000});await duplicate.close();
+ // Closing the tab and opening the link again must never lock anyone out.
+ await one.close();const again=await a.newPage();again.on('pageerror',e=>errors.push(e.message));await again.goto(url);await again.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:30000});await again.close();
  assert.ok(posts.every(body=>!body.includes('base64')&&!body.includes('video/')&&!body.includes('audio/')&&!body.includes('image/')));assert.deepEqual(errors,[]);
- await writeFile('test-results/rooms-browser.json',JSON.stringify({ok:true,twoBrowsers:true,sameRoom:true,sharedWavePrompt:true,handCancelsBoth:true,reconnectSnapshot:true,lateVisitorStartsFresh:true,mobileOverflow:false,mediaUploads:0,errors},null,2));console.log('Two-browser shared-room checks passed.');
+ await writeFile('test-results/rooms-browser.json',JSON.stringify({ok:true,twoBrowsers:true,sameRoom:true,sharedWavePrompt:true,handCancelsBoth:true,reconnectSnapshot:true,lateVisitorStartsFresh:true,closedTabFreesSeat:true,mobileOverflow:false,mediaUploads:0,errors},null,2));console.log('Two-browser shared-room checks passed.');
 }finally{await browser.close();}

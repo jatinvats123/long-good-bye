@@ -19,13 +19,16 @@ export class Room{
   let identity={};try{identity=JSON.parse(localStorage.getItem('goodbye-visitor')||'{}');}catch{}
   let saved=JSON.parse(sessionStorage.getItem('goodbye-room')||'null');
   const takeLock=person=>new Promise(resolve=>{navigator.locks.request('goodbye-room-'+person+'-'+code,{ifAvailable:true},lock=>{resolve(Boolean(lock));if(lock)return new Promise(release=>this.releaseLock=release);});});
+  let alone=false;
   if(navigator.locks&&identity.id){
-   const owner=await takeLock(identity.id);
-   if(!owner)saved=null; // A cloned tab must go through fail-fast admission.
+   // The browser knows whether another tab of yours is really in here. One that
+   // was just closed gets a moment to let go.
+   alone=await takeLock(identity.id)||(await new Promise(r=>setTimeout(r,250)),await takeLock(identity.id));
+   if(!alone)saved=null; // A cloned tab must go through fail-fast admission.
   }
   if(saved&&saved.room===code)this.session=saved;
   else{
-   const tab=crypto.randomUUID();this.session=await this.api('/join',{...(code?{code}:{}),tab,visitorId:identity.id,visitorToken:identity.token});localStorage.setItem('goodbye-visitor',JSON.stringify({id:this.session.person,token:this.session.visitorToken}));sessionStorage.setItem('goodbye-room',JSON.stringify(this.session));
+   this.tab??=crypto.randomUUID();this.session=await this.api('/join',{...(code?{code}:{}),tab:this.tab,alone,visitorId:identity.id,visitorToken:identity.token});localStorage.setItem('goodbye-visitor',JSON.stringify({id:this.session.person,token:this.session.visitorToken}));sessionStorage.setItem('goodbye-room',JSON.stringify(this.session));
   }
   if(navigator.locks&&!this.releaseLock)await takeLock(this.session.person);
   this.waiting=true;this.render();let initial=this.session.subscription;

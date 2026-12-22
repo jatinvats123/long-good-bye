@@ -16,6 +16,16 @@ test('room changes roll back, replay exact deltas and commit a single Leave winn
 test('second tab is rejected, reconnect credentials are isolated',()=>{
  const code='device-'+randomUUID(),v=r.visitor(),a=r.reserveJoin(code,v.id,randomUUID()),b=r.reserveJoin(code,v.id,randomUUID());assert.equal(r.claimDevice(a),true);assert.equal(r.claimDevice(b),false);assert.ok(r.memberAuth(code,v.id,a.token));assert.equal(r.memberAuth(code,v.id,b.token),undefined);assert.equal(r.memberAuth('other',v.id,a.token),undefined);
 });
+test('a closed tab frees its seat, an open one keeps it',()=>{
+ const code='seat-'+randomUUID(),v=r.visitor(),first=randomUUID(),second=randomUUID(),join=tab=>r.claimDevice(r.reserveJoin(code,v.id,tab));
+ assert.equal(join(first),true);assert.equal(join(first),true,'the same tab may ask again');assert.equal(join(second),false,'a second open tab fails fast');
+ r.freeSeat(code,v.id,first);assert.equal(join(second),false,'a tab cannot free its own seat for another');
+ r.freeSeat(code,v.id,second);assert.equal(join(second),true,'the first tab was closed, so its seat is free');assert.equal(join(first),false,'and now the new tab holds it');
+});
+test('on the way to a seat a visitor waits, only a lost seat expires',()=>{
+ const code='gap-'+randomUUID(),v=r.visitor(),q=r.reserveJoin(code,v.id,randomUUID());r.claimDevice(q);assert.equal(r.wasSeated(code,q.id),false);
+ r.roomChange(code,'admit-'+q.id,s=>{s.members[v.id]={id:v.id,seen:Date.now()};});assert.equal(r.wasSeated(code,q.id),true);assert.equal(r.wasSeated(code,undefined),true);
+});
 test('room snapshots cap tiles and ghost persistence requires explicit writes',()=>{
  const code='cap-'+randomUUID();r.ensureRoom(code);r.roomChange(code,'members',s=>{for(let i=0;i<220;i++)s.members[i]={id:String(i),seen:Date.now(),ghost:false,portrait:{avatar:{shape:0,hair:0,accessory:0}},wave:[]};});const s=r.roomSnapshot(code);assert.equal(Object.keys(s.members).length,200);assert.equal(s.people,220);assert.equal(s.overflow,32);
  const viewer=r.roomSnapshot(code,'219');assert.equal(Object.keys(viewer.members).length,200);assert.ok(viewer.members['219']);

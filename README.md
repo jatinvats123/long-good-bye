@@ -1,5 +1,7 @@
 # The Long Goodbye
 
+[![A game show stage: you behind a big red Leave meeting button, with eleven copies of you on televisions](public/link-picture.jpg)](https://the-long-goodbye.onrender.com)
+
 One meeting. Twelve versions of you. Just try to say goodbye.
 
 **Play it live: [the-long-goodbye.onrender.com](https://the-long-goodbye.onrender.com)**

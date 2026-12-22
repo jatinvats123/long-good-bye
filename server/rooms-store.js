@@ -38,6 +38,12 @@ export function claimDevice(request){
  db.prepare('INSERT INTO devices VALUES(?,?,?,?,?,?) ON CONFLICT(room,person) DO UPDATE SET tab=excluded.tab,token=excluded.token,status=excluded.status,seen=excluded.seen').run(request.room,request.person,request.tab,request.token,'admitted',Date.now());
  db.prepare("UPDATE join_requests SET status='admitted' WHERE id=?").run(request.id);return true;
 }
+// A tab that was closed gives its seat back at once. The visitor's own browser
+// vouches that no other tab of theirs is in the room; a real second tab cannot.
+export function freeSeat(code,person,tab){db.prepare('UPDATE devices SET seen=0 WHERE room=? AND person=? AND tab<>?').run(code,person,tab);}
+// Claiming the device and sitting down are two steps. Only someone who has sat
+// down can lose the seat; a page that asks in between has to keep waiting.
+export const wasSeated=(code,requestId)=>!requestId||Boolean(db.prepare('SELECT 1 FROM room_changes WHERE code=? AND key=?').get(code,'admit-'+requestId));
 export function rejectRequest(id){db.prepare("UPDATE join_requests SET status='rejected' WHERE id=?").run(id);}
 export function memberAuth(code,person,token){return typeof token==='string'&&db.prepare("SELECT * FROM devices WHERE room=? AND person=? AND token=? AND status='admitted'").get(code,person,token);}
 export function touch(code,person){db.prepare('UPDATE devices SET seen=? WHERE room=? AND person=?').run(Date.now(),code,person);}
