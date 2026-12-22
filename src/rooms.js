@@ -96,7 +96,8 @@ export class Room{
   this.scene(phase,{tiles:phase==='lobby'?{}:s.copies||{},samFrame:s.samFrame||0,deadline:phase==='countdown'?s.exitDeadline:0,people:phase==='lobby'?[null,...others.slice(0,11)]:null,floor});
   $('#participant-count').textContent=count(people,'person','people');$('.meeting-id').textContent=s.title;
   $('#human-counter').textContent=phase==='lobby'?(people>1?count(people-1,'other person is','other people are')+' stuck in here with you.':'You are the first one here.')+(s.stats.fannedOut?' '+count(s.stats.fannedOut,'goodbye','goodbyes')+' said so far.':''):'';
-  const signature=[phase,phase==='lobby'?others.slice(0,11).map(m=>m.id+m.ghost).join():shown.map(m=>m.id).join(),s.round?.id,s.notes?.source,overflow,s.spotlight?.id].join('|');
+  // At the end the panel stays put: people leave and the minutes arrive late.
+  const signature=(phase==='complete'?[phase,s.round?.id,s.stats.fannedOut,s.stats.cancelled]:[phase,phase==='lobby'?others.slice(0,11).map(m=>m.id+m.ghost).join():shown.map(m=>m.id).join(),s.round?.id,overflow,s.spotlight?.id]).join('|');
   if(signature!==this.lastRender){
    const entering=this.lastRender.split('|')[0]!==phase;this.lastRender=signature;
    if(entering&&['host','wave','countdown'].includes(phase))this.sound.play('curtain');if(entering&&phase==='spotlight')this.sound.play('interrupt');if(entering&&phase==='complete')this.sound.play('win');
@@ -109,12 +110,13 @@ export class Room{
    const heading={host:'Sam is wrapping up',wave:'Wave goodbye to the whole room',goodbyes:'Everyone wants to say goodbye',countdown:'',spotlight:floor?'Nobody is leaving yet':'The floor is yours'}[phase]??'One last goodbye';
    if(phase==='lobby')panel.innerHTML='';
    else if(phase==='complete'){
-    panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2>'+this.lights.head('Everyone left the meeting.')+'<div class="score"><div><strong>'+people+'</strong><span>'+(people===1?'person':'people')+' set free</span></div><div><strong>'+s.stats.fannedOut+'</strong><span>'+(s.stats.fannedOut===1?'goodbye':'goodbyes')+' fanned out</span></div><div><strong>'+s.stats.cancelled+'</strong><span>'+(s.stats.cancelled===1?'exit':'exits')+' cancelled</span></div></div><p id="room-notes-status" class="fine">'+(s.notes?'Minutes written by the '+(s.notes.source==='ai'?'AI notetaker.':'scripted notetaker.'):'The notetaker is finishing.')+'</p><div class="prize"><h3>Leave your ghost behind?</h3><p>Only your drawing and your wave stay here, for 24 hours.</p><button id="ghost-yes" class="key">'+icon('ghost')+'<span>Leave my ghost</span></button></div>';
+    panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2>'+this.lights.head('Everyone left the meeting.')+'<div class="score"><div><strong>'+people+'</strong><span>'+(people===1?'person':'people')+' set free</span></div><div><strong>'+s.stats.fannedOut+'</strong><span>'+(s.stats.fannedOut===1?'goodbye':'goodbyes')+' fanned out</span></div><div><strong>'+s.stats.cancelled+'</strong><span>'+(s.stats.cancelled===1?'exit':'exits')+' cancelled</span></div></div><p id="room-notes-status" class="fine"></p><div class="prize"><h3>Leave your ghost behind?</h3><p>Only your drawing and your wave stay here, for 24 hours.</p><button id="ghost-yes" class="key">'+icon('ghost')+'<span>Leave my ghost</span></button></div>';
     $('#ghost-yes').onclick=async()=>{await this.action('ghost');$('#ghost-yes span').textContent='Ghost saved. Thank you.';$('#ghost-yes').disabled=true;};
    }else{
     panel.innerHTML=(heading?'<h2>'+heading+'</h2>':'')+'<p id="room-prompt" role="status"></p>'+(phase==='countdown'?'':featureCard())+(phase==='countdown'?'':this.people(shown,overflow));
    }
   }
+  const minutes=$('#room-notes-status'),credit=s.notes?'Minutes written by the '+(s.notes.source==='ai'?'AI notetaker.':'scripted notetaker.'):'The notetaker is finishing.';if(minutes&&minutes.textContent!==credit)minutes.textContent=credit;
   if(phase==='lobby')controlsTo(this.keys());
   else if(phase==='countdown')controlsTo('<p class="countdown-note">Everyone leaves in <strong id="exit-seconds">6</strong></p><p class="fine">Keyboard: <kbd>H</kbd> to raise your hand</p>');
   else if(phase==='wave')controlsTo('<p class="fine">Keyboard: <kbd>W</kbd> or <kbd>Space</kbd></p>');
