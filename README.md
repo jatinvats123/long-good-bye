@@ -20,7 +20,7 @@ npm run dev
 
 Open [localhost:3001](http://localhost:3001). Both the Express app and actual Inngest Dev Server run. The [local dashboard](http://localhost:8288) shows real executions.
 
-The default URL joins the current hourly public room, titled “Standup HH:00 UTC”. Share `/room/your-code` for a friend room. **Private meeting**, or `/?private=1`, keeps the original solo flow. No display-name or chat text input is available.
+The default URL finds you a public lobby, titled “Standup HH:00 UTC”, with room for twelve. People who open it together leave together. If a goodbye is already running, or somebody is still reading an ending, you get the room next door. Share `/room/your-code` for a friend room. **Private meeting**, or `/?private=1`, keeps the original solo flow. No display-name or chat text input is available.
 
 ## Personal moments and shared rooms
 
@@ -29,10 +29,13 @@ The default URL joins the current hourly public room, titled “Standup HH:00 UT
 - Camera off: after Leave, draw with mouse or touch for five seconds, or choose face, hair and accessory in three clicks. Copies transform that drawing and replay the coordinate-only wave. Real photo-strip frames stay in browser session storage; recordings stay in memory. Closing the tab releases them.
 - Ten copies say goodbye in a real recorded human voice, one after another, with their words on their own television. Leave or Wave unlocks sound, and a mute toggle is always visible.
 - Optional **Record my bye** requests microphone access for at most three seconds and replaces those lines with your own bye. Web Audio then applies each copy’s delay, playback rate and detune, and long goodbyes layer quiet loops under “Your exit is important to us.” A voice file that cannot load stays silent, with its words still on screen.
-- Room admission is throttled by room. Visitors get server-generated kind names. One Leave checkpoints the roster and fans out one run per person, waits for individual debounced waves, invokes unmute, releases a priority speaking queue with three slots per room, and writes fixed “Bye!” messages in real batches.
+- Room admission is throttled by room. Visitors get server-generated kind names. A tab nobody looks at gives up its place, so nobody waits for its wave, and takes it back when you return. One Leave checkpoints the roster and fans out one run per person, waits for individual debounced waves, invokes unmute, releases a priority speaking queue with three slots per room, and writes fixed “Bye!” messages in real batches.
 - Any participant’s H key or camera hand cancels the shared durable exit attempt and opens their named spotlight. Whole-room minutes use an invoked notetaker and Agent Evals experiment; a download from anyone scores that original round. Local development measures the outcome without pretending to submit a Cloud score.
-- State uses v4 `step.realtime.publish`; the plain JS frontend bundles `subscribe` from `inngest/realtime`. An authorized endpoint issues a scoped key and API base URL. The browser subscribes before obtaining its initial/reconnect snapshot and applies ordered revisions. There is no state polling. Heartbeats only refresh presence; Inngest expires disconnected visitors.
-- At most 200 tiles render, including local copies. Extra people appear as “+N more trying to leave”. Numeric drawing/wave schemas, payload limits, per-person action limits and admission limits reject media and free text. A second tab is rejected by a real `NonRetriableError` admission run.
+- Every change is saved and published in one durable step, with `inngest.realtime.publish`. A retry finds the saved change and repeats only the message, which browsers recognise by its revision. The plain JS frontend bundles `subscribe` from `inngest/realtime`. An authorized endpoint issues a scoped key and API base URL. The browser subscribes before obtaining its initial/reconnect snapshot and applies ordered revisions. If the live connection cannot be opened, or goes silent in the middle of a goodbye, the page asks for a snapshot every few seconds instead.
+- An open tab costs almost nothing. Being present is a timestamp in SQLite, not a run; one sleeping run per room wakes up every few minutes to clear the seats of people who are gone.
+- At most 200 tiles render, including local copies. Extra people appear as “+N more trying to leave”. Numeric drawing/wave schemas, payload limits, per-person action limits and admission limits reject media and free text. A second tab is rejected by a real `NonRetriableError` admission run. Every goodbye also sends your frozen laptop to the door, so you see that happen without opening one.
+- Pull the plug on the server in the middle of a goodbye and start it again: the goodbye carries on where it was, because every step before that is saved. If the server stays away longer than every retry, the next sign-in of an open tab notices a goodbye that has been silent for 90 seconds, and lets its people go with an apology.
+- When you have left, you have left: the ending stays on your screen while the room is reused, and an empty goodbye is cancelled when the next visitor arrives.
 - Ghosts are saved only after explicit end-screen opt-in: drawing, kind name and wave coordinates, for 24 hours. A lone visitor sees labeled recent ghosts; a second real visitor replaces them.
 
 ## Voices and pictures
@@ -46,14 +49,16 @@ The voices were recorded by a human for this project and live in [public/voices]
 ```sh
 npm test
 npm run build
+node scripts/plain-link-check.js
 node scripts/rooms-browser-check.js
 node scripts/load-rooms.js
 node scripts/media-check.js
 node scripts/browser-check.js
 node scripts/api-check.js
+node scripts/restart-check.js
 ```
 
-The browser/load checks require the actual app and Inngest Dev Server. `CLIENTS` defaults to 100 and `TEST_BASE` defaults to localhost:3001 for the room load script. `INNGEST_EPHEMERAL=1 npm run dev` uses fresh scheduler state for isolated tests. See [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
+The browser/load checks require the actual app and Inngest Dev Server. The restart check runs its own, because it kills the server in the middle of three goodbyes; stop `npm run dev` first. `CLIENTS` defaults to 100 and `TEST_BASE` defaults to localhost:3001 for the room load script. `INNGEST_EPHEMERAL=1 npm run dev` uses fresh scheduler state for isolated tests. See [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
 
 SQLite continues to support one application instance with a persistent volume. The 100-client room test runs on that configuration. Before adding a second server instance, migrate **both** room and solo state, idempotency records, admission credentials and action limits to a shared hosted transactional store; do not deploy separate SQLite copies. No hosted-store credentials were supplied and no additional server instance is required for this tested load.
 
@@ -89,7 +94,7 @@ An intentional duplicate failure and optional crash errors in the scheduler are 
 | Primitive | Implementation |
 |---|---|
 | Durable steps | Each copy checkpoints unmute, wave, bye and leave. SQLite side effects are idempotent. |
-| Fail fast | The frozen duplicate device is permanently rejected without affecting the expected eleven replies. |
+| Fail fast | The frozen duplicate device, or a real second tab, is permanently rejected without affecting anybody else’s goodbye. |
 | Invoke | Each copy invokes find-unmute-button. The notetaker is also independently invoked. |
 | Wait for event | Host acknowledgement, settled wave, speaking result and player response wait on real events. No wave produces the last-person-left ending. |
 | Sleep and cancel | The first exit child sleeps durably. A hand-raised event cancels only that attempt. The next exit commits once. |
@@ -101,7 +106,7 @@ An intentional duplicate failure and optional crash errors in the scheduler are 
 | Batching | Reply acknowledgements, chat bursts and live public counters use separate batchEvents functions. |
 | Agent Evals | group.experiment runs one Corporate or Brutally Honest notetaker. A deferred function waits for a real minutes/photo download input and scores the original experiment run. |
 
-An executing server-side speaking step occupies concurrency capacity. The visual state is written by that run. Browser timers handle media sampling, presentation interpolation, presence heartbeats and reconnect backoff. Room and private state arrive through Inngest Realtime, with one snapshot on connection or recovery. No CSS animation or frontend timeout advances a tile.
+An executing server-side speaking step occupies concurrency capacity. The visual state is written by that run. Browser timers handle media sampling, presentation interpolation, presence heartbeats and reconnect backoff. Room and private state arrive through Inngest Realtime, with a snapshot on connection or recovery. No CSS animation or frontend timeout advances a tile.
 
 The reply and repair functions share one keyed lane per copy. Speaking uses a separate meeting key with three slots, so priority compares requests from the same meeting. A readiness barrier releases an actual burst of speaking events; the urgent request enters after a real speaker starts. This makes the queue visible even over a slower Cloud connection. Inngest still chooses the queued work's execution order.
 
@@ -117,7 +122,7 @@ If a frame was not captured before refresh, the image honestly marks it unavaila
 
 The phone cameo is a server-issued post-exit action and never restarts the meeting.
 
-Public counters count active visitor sessions with a 90-second heartbeat window. Escapes are deduplicated by meeting. “Today” uses UTC. All counter writes pass through a batched worker.
+Public counters count active visitor sessions with a 90-second heartbeat window. Escapes are deduplicated by meeting. “Today” uses UTC. Arrivals and escapes pass through a batched worker; staying is only a timestamp.
 
 **AI notetaker**
 

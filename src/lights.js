@@ -50,7 +50,7 @@ export class Card{
 // What each feature did in this game, from this game's own numbers.
 const facts={
  1:({having})=>s(having(1).length,'step')+' saved',
- 2:()=>'1 duplicate turned away',
+ 2:({having})=>s(having(2).length,'duplicate')+' turned away',
  3:({log})=>{const n=log.filter(t=>of(t).includes(3)&&/unmute/i.test(t.message)).length;return n?s(n,'unmute button')+' found':'Called another function';},
  4:({state,room,timedOut})=>timedOut?'Waited, then left without a wave':room||state.waveSettled?'Waited for your wave':'Waited for your next move',
  5:({cancelled})=>cancelled?s(cancelled,'exit')+' cancelled':'Slept, then let you leave',

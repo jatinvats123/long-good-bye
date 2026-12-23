@@ -15,6 +15,28 @@
 <link rel="preload" href="/fonts/shrikhand-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/kanit-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/src/show.css">
+<!-- Everything the first screen needs, fetched at once instead of one file after another. -->
+<link rel="modulepreload" href="/src/app.js">
+<link rel="modulepreload" href="/shared.js">
+<link rel="modulepreload" href="/src/rooms.js">
+<link rel="modulepreload" href="/src/live.js">
+<link rel="modulepreload" href="/src/media.js">
+<link rel="modulepreload" href="/src/theatre.js">
+<link rel="modulepreload" href="/src/features.js">
+<link rel="modulepreload" href="/src/buzzer.js">
+<link rel="modulepreload" href="/src/portrait.js">
+<link rel="modulepreload" href="/src/avatar.js">
+<link rel="modulepreload" href="/src/avatar-fallback.js">
+<link rel="modulepreload" href="/src/sam.js">
+<link rel="modulepreload" href="/src/wall.js">
+<link rel="modulepreload" href="/src/icons.js">
+<link rel="modulepreload" href="/src/lights.js">
+<link rel="modulepreload" href="/src/lights-ui.js">
+<link rel="modulepreload" href="/src/photos.js">
+<link rel="modulepreload" href="/src/voices.js">
+<link rel="modulepreload" href="/src/voice-clips.js">
+<link rel="modulepreload" href="/vendor/realtime.js">
+<link rel="modulepreload" href="/vendor/show.js" fetchpriority="low">
 </head>
 <body data-phase="lobby" data-layout="front">
 <canvas id="show" aria-hidden="true"></canvas>

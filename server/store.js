@@ -61,13 +61,19 @@ export function counters(){
  escaped:db.prepare('SELECT COUNT(*) AS n FROM escapes WHERE escaped_at>=?').get(midnight.getTime()).n,
  batches:db.prepare('SELECT COUNT(*) AS n FROM counter_batches').get().n,timezone:'UTC'};
 }
+// A meeting has news at least every two minutes. One that stays silent for longer
+// has lost its workflow, to a restart of the server for example.
+export const silent=s=>!['complete','expired','alone'].includes(s.phase)&&Date.now()-Math.max(s.createdAt,s.trace.at(-1)?.at||0,s.phaseHistory?.at(-1)?.at||0)>150000;
+// An open tab keeps its place in the public counter. That is only a timestamp, so
+// it costs no run. Arrivals and escapes still arrive in event batches.
+export const stillHere=id=>db.prepare('UPDATE presence SET until_at=? WHERE id=? AND closed=0').run(Date.now()+90000,id);
 export function counterBatch(events,runId){
  db.exec('BEGIN IMMEDIATE');
  try{
   for(const e of events){
    if(!db.prepare('INSERT OR IGNORE INTO counter_events VALUES(?)').run(e.id).changes)continue;
    const {meetingId:id,kind}=e.data;
-   if(kind==='joined'||kind==='heartbeat'){
+   if(kind==='joined'){
     db.prepare('INSERT INTO presence VALUES(?,?,0) ON CONFLICT(id) DO UPDATE SET until_at=excluded.until_at').run(id,Date.now()+90000);
    }else if(kind==='escaped'||kind==='left'){
     db.prepare('INSERT INTO presence VALUES(?,?,1) ON CONFLICT(id) DO UPDATE SET closed=1').run(id,Date.now());

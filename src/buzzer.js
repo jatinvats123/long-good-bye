@@ -1,5 +1,3 @@
-import { show } from './avatar.js';
-
 // The one big button. Its picture is a real 3D render at four press depths;
 // the element itself stays an ordinary HTML button with an ordinary label.
 const slot=document.querySelector('#buzzer');
@@ -29,6 +27,7 @@ export const Buzzer={
   paint();if(focused&&!next.locked)b.focus({preventScroll:true});
  },
  clear(){current=null;frames=null;slot.innerHTML='';},
- hit(){if(!slot.querySelector('button:not(:disabled)'))return;press(3);setTimeout(()=>press(0),140);this.sound?.play('press');}
+ hit(){if(!slot.querySelector('button:not(:disabled)'))return;press(3);setTimeout(()=>press(0),140);this.sound?.play('press');},
+ // Until its 3D picture is ready the button is a flat one, and works all the same.
+ async load(module){if(!module)return;try{await Promise.all([document.fonts.load('40px Shrikhand'),document.fonts.load('700 40px Kanit'),module.warm()]);}catch{}scene=module;paint();}
 };
-show.then(async module=>{if(!module)return;try{await Promise.all([document.fonts.load('40px Shrikhand'),document.fonts.load('700 40px Kanit')]);}catch{}scene=module;paint();});

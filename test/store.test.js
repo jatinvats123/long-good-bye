@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 process.env.DATA_DIR='./data/test-'+randomUUID();
-const {create,read,change,authorized,transition,counterBatch,counters}=await import('../server/store.js');
+const {create,read,change,log,authorized,transition,counterBatch,counters,stillHere,silent}=await import('../server/store.js');
 test('a retried durable write applies once',()=>{
  const {id}=create();change(id,'exit',s=>{s.exitCount++;s.phase='complete';});
  change(id,'exit',s=>{s.exitCount++;});
@@ -33,7 +33,14 @@ test('batched counters deduplicate escapes and never reopen a closed visit',()=>
  assert.equal(counters().stuck,before.stuck+1);
  counterBatch([escaped,escaped],'escape-batch-'+id);
  counterBatch([escaped],'retried-batch-'+id);
- counterBatch([{id:'heartbeat-'+id,data:{meetingId:id,kind:'heartbeat'}}],'late-heartbeat-'+id);
+ stillHere(id);
  assert.equal(counters().escaped,before.escaped+1);
  assert.equal(counters().stuck,before.stuck);
+});
+test('a meeting that lost its workflow is noticed, a slow one is not',t=>{
+ const {id}=create();change(id,'host',s=>{transition(s,'host');});
+ t.mock.timers.enable({apis:['Date'],now:Date.now()+140000});assert.equal(silent(read(id)),false);
+ t.mock.timers.tick(11000);assert.equal(silent(read(id)),true);
+ change(id,'news',s=>log(s,[4],'Still waiting for you.','run'));assert.equal(silent(read(id)),false);
+ change(id,'end',s=>{s.phase='complete';});t.mock.timers.tick(200000);assert.equal(silent(read(id)),false);
 });

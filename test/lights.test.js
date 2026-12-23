@@ -29,5 +29,10 @@ test('the ending counts this game and tells you how to light the rest',()=>{
 test('a shared room reads its own numbers',()=>{
  const log=collect([],[{at:1,primitive:9,message:'Goodbye fanned out to 2 real visitors.',runId:'a'},{at:2,primitive:11,message:'2 real bye messages written in one batch.',runId:'b'},{at:3,primitive:5,message:'Everyone’s exit countdown armed.',runId:'c'},{at:4,primitive:8,message:'Kind Fox settled into one goodbye.',runId:'d'}]);
  const by=Object.fromEntries(recap({state:{round:{people:['a','b'],timeouts:[]},stats:{cancelled:7}},log,order,room:true}).map(p=>[p.n,p]));
- assert.equal(by[9].fact,'1 click sent 2 goodbyes');assert.equal(by[11].fact,'2 replies in 1 batch');assert.equal(by[5].fact,'Slept, then let you leave');assert.equal(by[8].fact,'Many waves became 1 goodbye');
+ assert.equal(by[2].lit,false);assert.equal(by[9].fact,'1 click sent 2 goodbyes');assert.equal(by[11].fact,'2 replies in 1 batch');assert.equal(by[5].fact,'Slept, then let you leave');assert.equal(by[8].fact,'Many waves became 1 goodbye');
+});
+test('every duplicate that was really turned away is counted',()=>{
+ const log=collect([],[{at:1,primitive:2,message:'Kind Fox’s frozen laptop tried to join as well.',runId:'a'},{at:2,primitive:2,message:'A second tab was rejected permanently. One you per room.',runId:'b'}]);
+ const by=n=>recap({state:{round:{people:['a'],timeouts:[]}},log:log.slice(0,n),order,room:true}).find(p=>p.n===2);
+ assert.equal(by(1).lit,true);assert.equal(by(1).fact,'1 duplicate turned away');assert.equal(by(2).fact,'2 duplicates turned away');
 });

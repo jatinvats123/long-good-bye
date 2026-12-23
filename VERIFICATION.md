@@ -17,6 +17,6 @@ Cloud evidence:
 - Deferred scorer: 01MACC26H4RPRRX3GA0V9N8P97
 - A separate no-download run reached the full 15-minute window and submitted false with no downloads recorded. Its score was present in the original Cloud trace: 01MACAJ9EMK3F1GM4ZA8HG9JNT.
 
-These outcomes measure the browser-triggered download, not whether someone later opened the file. Cloud scoring and orchestration are live through an outbound Connect worker. The frontend is currently served locally on port 3002; a public submission URL still needs hosting.
+These outcomes measure the browser-triggered download, not whether someone later opened the file. Cloud scoring and orchestration are live through an outbound Connect worker. At the time the frontend was served locally on port 3002. It has been public on Render since 22 December.
 
 The earlier portrait stand-in has since been removed. See FEATURE-VERIFICATION.md for the drawing, capture and shared-room checks. Screenshots, gameplay data, photos and credentials are excluded from Git. Reproduction commands are in README.md.

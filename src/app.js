@@ -1,4 +1,4 @@
-import { PARTICIPANTS, PRIMITIVES, samBeat } from '/shared.js';
+import { PARTICIPANTS, PRIMITIVES, TERMINAL, samBeat } from '/shared.js';
 import { Camera, Sound } from './media.js';
 import { Features } from './features.js';
 import { Live } from './live.js';
@@ -159,7 +159,7 @@ function renderExpired(){
 const GRID=['goodbyes','mic-hunt','wrap','countdown'];
 const live=s=>({tiles:s.tileStates||{},replies:s.replies,crashed:s.crashed,samFrame:s.samFrame||0,deadline:s.phase==='countdown'?s.exitDeadline:0});
 async function applyState(s){
- if(state?.id===s.id&&(s.revision||0)<(state.revision||0))return;
+ if(state?.id===s.id&&!restore&&(s.revision||0)<=(state.revision||0))return;
  const old=phase,before=state;state=s;phase=s.phase;await extras.observeCues(s,restore);camera.setPhase(phase);
  lights.watch({game:s.id,trace:s.trace,state:s});setScene(phase,live(s));
  $('#participant-count').textContent=people(phase==='complete'?0:phase==='alone'?1:1+s.tiles.length);
@@ -201,7 +201,7 @@ async function startMeeting(options={}){
  finally{busy=false;}
 }
 function connectPrivate(){
- privateLive?.stop();privateLive=new Live({token:()=>api('/api/meetings/'+session.id+'/subscription',{}),snapshot:async()=>applyState(await api('/api/meetings/'+session.id)),message:m=>applyState(m.data),status:connection});privateLive.start();
+ privateLive?.stop();privateLive=new Live({token:()=>api('/api/meetings/'+session.id+'/subscription',{}),snapshot:async()=>applyState(await api('/api/meetings/'+session.id)),message:m=>applyState(m.data),status:connection,moving:()=>Boolean(state)&&(!TERMINAL.includes(state.phase)||state.phase==='complete'&&!state.endingReady)});privateLive.start();
  clearInterval(heartbeatTimer);heartbeatTimer=setInterval(()=>extras.heartbeat(),20000);
 }
 async function sendAction(action,payload={}){
@@ -272,9 +272,12 @@ function animate(){
  const now=Math.floor(Date.now()/250);if(now===lastTick)return;lastTick=now;
  const elapsed=state?Math.max(0,Math.floor(((state.finishedAt||Date.now())-state.createdAt)/1000)):0;$('#meeting-time').textContent=String(57+Math.floor((3+elapsed)/60)).padStart(2,'0')+':'+String((3+elapsed)%60).padStart(2,'0');
 }
-renderLobby();soundUI();updateDetails();extras.mount();extras.update(null);extras.stats();animate();theatre.open();
-if(new URLSearchParams(location.search).has('private')){
+renderLobby();soundUI();updateDetails();extras.mount();extras.update(null);extras.stats();animate();
+const solo=new URLSearchParams(location.search).has('private');theatre.open(solo?null:room.asked,module=>Buzzer.load(module));
+if(solo){
  try{const saved=JSON.parse(sessionStorage.getItem('long-goodbye-session'));if(saved?.id&&saved?.token){session=saved;restore=true;connectPrivate();}}catch{sessionStorage.removeItem('long-goodbye-session');}
 }else try{await room.join();}catch(e){setError(e.message);}
 try{const status=await api('/api/status');if(!session&&!room.active)connection('Connected');extras.config=status;$('#workflow-mode').textContent=status.mode==='inngest-dev'?'Running on the local Inngest Dev Server':'Running on Inngest Cloud';$('#dev-console').hidden=status.mode!=='inngest-dev';}catch{connection('Meeting server unavailable');}
 window.addEventListener('pagehide',()=>{camera.stop();sound.release();privateLive?.stop();room.stop();clearInterval(heartbeatTimer);});
+// Coming back with the browser's Back button may revive a page that was already closed.
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

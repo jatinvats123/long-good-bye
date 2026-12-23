@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { serve } from 'inngest/express';
-import { create,read,authorized,counters } from './store.js';
-import { inngest,functions,local } from './workflow.js';
+import { create,read,authorized,counters,stillHere,silent } from './store.js';
+import { inngest,functions,local,rescue } from './workflow.js';
 import { calendarFor } from './artifacts.js';
 import { PARTICIPANTS } from '../shared.js';
 import { roomsApi } from './rooms-api.js';
@@ -68,6 +68,7 @@ app.post('/api/meetings/:id/action',async(req,res)=>{
  if(action==='sabotage'&&!['connection','echo','crash','duplicate'].includes(kind))return res.status(400).json({error:'Unknown sabotage.'});
  if(action==='download'&&!['photo','minutes'].includes(kind))return res.status(400).json({error:'Unknown download.'});
  if(tileId&&!PARTICIPANTS.some(t=>t.id===tileId))return res.status(400).json({error:'Unknown copy.'});
+ if(action==='heartbeat'){stillHere(id);if(silent(req.meeting))await rescue(id);return res.status(202).json({ok:true});}
  const requestId=req.body.requestId;
  if(requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))return res.status(400).json({error:'Invalid input ID.'});
  try{

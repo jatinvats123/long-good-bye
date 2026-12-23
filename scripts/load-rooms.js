@@ -12,9 +12,11 @@ async function until(test,timeout=180000){const at=Date.now();let result;while(D
 const act=(s,action,data={})=>request('/'+code+'/action',s,{action,requestId:randomUUID(),...data});
 try{
  await until(s=>s.status==='admitted');
+ // Like a page: whoever has a seat signs in every ten seconds. The first people
+ // in the queue are seated long before the last ones.
+ let seated=[clients[0]];heartbeat=setInterval(()=>Promise.all(seated.map(s=>act(s,'heartbeat'))).catch(e=>heartbeatErrors.push(e.message)),10000);
  for(let i=1;i<count;i+=10){const batch=await Promise.all(Array.from({length:Math.min(10,count-i)},join));clients.push(...batch);}
- await until(s=>Object.keys(s.state.members).filter(id=>!id.startsWith('ghost-')).length===count);
- heartbeat=setInterval(()=>Promise.all(clients.map(s=>act(s,'heartbeat'))).catch(e=>heartbeatErrors.push(e.message)),20000);
+ await until(s=>{seated=clients.filter(c=>s.state.members[c.person]);return seated.length===count;});
  console.log(count+' clients admitted by the real room throttle.');
  await Promise.all(clients.map((s,i)=>act(s,'portrait',{portrait:{avatar:{shape:i%3,hair:(i+1)%3,accessory:(i+2)%3}}})));
  await act(clients[0],'leave');const wave=await until(s=>s.state.phase==='wave');const roundId=wave.round.id;

@@ -119,7 +119,7 @@ export class Features{
  }
  async stats(){
   try{const s=await this.api('/api/stats');$('#human-counter').textContent=s.stuck+(s.stuck===1?' human':' humans')+' stuck in here right now. '+s.escaped+' escaped today.';
-   $('#human-counter').title='Active visitor sessions with a 90-second presence window. Escaped today is counted in UTC. Updated by Inngest batchEvents.';}
+   $('#human-counter').title='Active visitor sessions with a 90-second presence window. Escaped today is counted in UTC. Arrivals and escapes are saved by Inngest batchEvents.';}
   catch{}
  }
  async heartbeat(){

@@ -1,4 +1,34 @@
-# Two-feature verification
+# Shared-room verification
+
+## Checked again on 23 December 2026
+
+Everything below was repeated after the rooms learned who is really there, and
+every change became one durable step instead of two.
+
+- 37 unit tests, the production build, and the browser checks for the plain
+  link, a friend's room and the private meeting all pass.
+- One person on the plain link lights all twelve features. Three visitors who
+  arrive, look away, come back and play again never wait for each other and
+  never see somebody else's goodbye.
+- Thirty people who open the plain link within three seconds are spread over
+  three rooms. All three goodbyes finish in 31 seconds.
+- 100 people in one room: **85 seconds**, **867** Realtime messages, **0**
+  missing waves, never more than **3** speakers.
+- With the live connection blocked completely, a goodbye still runs to the end.
+- With the server killed in the middle of four goodbyes and started again, all
+  four still finish with twelve bulbs and their minutes, also when the version
+  that comes back is a newer one. If the server stays away longer than every
+  retry, the people are let go with a clear message about 90 seconds later, and
+  the same room works again.
+- One goodbye on the plain link now takes about **140** Inngest executions
+  instead of 200, a private meeting **324** instead of 416, and an open tab
+  less than 1 a minute instead of 15.
+- The first visit opens faster. The page fetches all its files at once, takes
+  your seat first and prepares the 3D set in the background. On the same laptop
+  with a slow connection, Leave works after **3** seconds instead of 7.6, and
+  the longest freeze is **1** second instead of 4.3.
+
+# First verification, 21 December
 
 Verified locally on 21 December 2026, Node 24.13.0, Inngest SDK 4.28.1,
 Dev Server 1.58.0, and headless Microsoft Edge. All orchestration used the real
@@ -51,9 +81,9 @@ the 100 load clients had no errors or missing goodbyes.
 
 ## Remaining inputs and limits
 
-The team-recorded human MP3s have not been supplied. `public/voices/README.md`
-lists the required filenames. Mic-off playback stays silent with captions
-until those files exist. Optional microphone playback is fully local.
+The human voices were added on 22 December, see `public/voices/README.md`. A
+file that cannot load stays silent, with its words on screen. Optional
+microphone playback is fully local.
 
 Sam is an original 3D character. The agenda on his television is painted in
 `src/sam.js`, and each new total is one durable step. No footage is used.

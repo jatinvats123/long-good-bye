@@ -5,7 +5,7 @@ import { PARTICIPANTS,SAM_TV,TERMINAL } from '../shared.js';
 import { read,change,log,transition,tileAction,counterBatch } from './store.js';
 import { writeMinutes } from './notetaker.js';
 import { createRoomFunctions } from './rooms-workflow.js';
-import { privateChannel } from './channels.js';
+import { privateChannel,teller } from './channels.js';
 
 export const local=process.argv.includes('--dev')||process.env.INNGEST_DEV==='1';
 export const inngest=new Inngest({id:'the-long-goodbye',isDev:local,checkpointing:{bufferedSteps:2,maxInterval:'1s'},middleware:[scoreMiddleware()]});
@@ -18,11 +18,17 @@ const seconds=(id,n,fast=1)=>read(id)?.controls.fast?fast:n;
 // A slow Cloud handoff should not lengthen every speaking turn as well.
 // Each actual speaking step still holds its scheduler slot for 2–5 seconds.
 const speakingSeconds=id=>{const late=Date.now()-(read(id)?.createdAt||Date.now());return seconds(id,late>=90000?2:late>=60000?3:5,late>=60000?2:3);};
-const effect=async(step,id,name,fn)=>{
- const state=await step.run(name,()=>{const s=change(id,name,fn);if(!s)return null;const{experiment,...safe}=s;return safe;});
- if(state)await step.realtime.publish('push-'+name,privateChannel(id).state,state);
- return state;
+// Save a change once, then show the browser the new state. Both happen in one
+// durable step: a retry finds the saved change and only repeats the message.
+const tell=teller(inngest);
+const save=async(id,name,fn)=>{
+ const s=change(id,name,fn);if(!s)return null;
+ const{experiment,...safe}=s;await tell(privateChannel(id).state,safe);return s;
 };
+const effect=(step,id,name,fn)=>step.run(name,async()=>{
+ const s=await save(id,name,fn);
+ return s&&{phase:s.phase,version:s.phaseVersion,autoplay:s.controls.autoplay};
+});
 async function pace(step,id,name,n,fast=1){
  // This read chooses the parameters of a durable wait. The wait itself is
  // checkpointed by Inngest; reading speed does not create another job.
@@ -30,19 +36,19 @@ async function pace(step,id,name,n,fast=1){
  if(duration>0)await step.waitForEvent(name,{event:'goodbye/speed.changed',match,timeout:duration*1000});
 }
 async function openPhase(step,id,phase,extra={}){
- const version=await step.run('phase-'+phase,()=>change(id,'phase-'+phase,s=>{if(transition(s,phase))Object.assign(s,extra);})?.phaseVersion);
- await step.realtime.publish('push-phase-'+phase,privateChannel(id).state,await step.run('read-phase-'+phase,()=>{const{experiment,...s}=read(id);return s;}));
- await step.sendEvent('autoplay-'+phase,event(id,'auto.phase',{phase,version}));
+ const now=await effect(step,id,'phase-'+phase,s=>{if(transition(s,phase))Object.assign(s,extra);});
+ if(now?.autoplay)await step.sendEvent('autoplay-'+phase,event(id,'auto.phase',{phase,version:now.version}));
 }
+// Every input is saved before its event is sent. One that slips in between a look
+// and a wait is therefore found at the next look, a few seconds later.
 async function waitInput(step,id,name,field,n,fast=3){
- const count=Math.ceil(seconds(id,n,fast)/2);
- for(let i=0;i<count;i++){
-  const saved=await step.run(name+'-read-'+i,()=>Boolean(field.split('.').reduce((o,k)=>o?.[k],read(id))));
-  if(saved)return true;
-  const received=await step.waitForEvent(name+'-'+i,{event:'goodbye/'+name,match,timeout:'2s'});
-  if(received)return true;
+ const look=i=>step.run(name+'-read-'+i,()=>Boolean(field.split('.').reduce((o,k)=>o?.[k],read(id))));
+ for(let i=0,left=seconds(id,n,fast);left>0;i++){
+  if(await look(i))return true;
+  const wait=Math.min(left,i?6:3);left-=wait;
+  if(await step.waitForEvent(name+'-'+i,{event:'goodbye/'+name,match,timeout:wait+'s'}))return true;
  }
- return Boolean(await step.run(name+'-last-read',()=>field.split('.').reduce((o,k)=>o?.[k],read(id))));
+ return look('last');
 }
 const input=inngest.createFunction({id:'record-player-input',triggers:{event:'goodbye/player.input'},retries:3},
  async({event:e,step,runId})=>{
@@ -53,9 +59,6 @@ const input=inngest.createFunction({id:'record-player-input',triggers:{event:'go
   if(s.phase!=='complete'||!['minutes','photo'].includes(kind))return;
   await effect(step,id,'download-'+kind,x=>{x.downloads[kind]=Date.now();log(x,[12],'Player triggered the '+kind+' download.',runId,'you');});
   await step.sendEvent('download-observed',event(id,'downloaded',{kind}));return;
- }
- if(action==='heartbeat'){
-  if(!closed(s)||s.phase==='alone')await step.sendEvent('presence-heartbeat',event(id,'counter',{kind:'heartbeat'}));return;
  }
  if(action==='fast'){
   await effect(step,id,'fast-forward',x=>{x.controls.fast=true;log(x,[4],'Fast-forward requested. Durable waits can wake early.',runId,'you');});
@@ -155,7 +158,7 @@ const speaker=inngest.createFunction({
 },async({event:e,step,runId})=>{
  const id=e.data.meetingId,{tileId}=e.data,tile=PARTICIPANTS.find(t=>t.id===tileId);
  await step.run('speak-with-a-real-slot',async()=>{
-  const s=change(id,'speech-start-'+tileId,x=>{
+  const s=await save(id,'speech-start-'+tileId,x=>{
    if(closed(x))return;
    if(tile.priority){
     x.priorityEvidence={id:tileId,queuedOrdinary:x.speakingQueue.filter(t=>t.id!==tileId&&!t.priority).length,queuedIds:x.speakingQueue.filter(t=>t.id!==tileId).map(t=>t.id),activeBefore:[...x.activeSpeakers]};
@@ -169,7 +172,6 @@ const speaker=inngest.createFunction({
    x.speaking={id:tileId,line:tile.line,at:Date.now()};
    log(x,tile.priority?[6,10]:[6],tile.priority?'Priority '+tile.priority+': '+tile.name+' took the next available slot.':tile.name+' is speaking in one of three slots.',runId,tileId);
   });
-  if(s){const{experiment,...safe}=s;await inngest.realtime.publish(privateChannel(id).state,safe);}
   const started=s?.tileStates[tileId]?.actionAt||Date.now();
   // The server-side speaking step occupies real concurrency capacity. Browser
   // animation never decides when a speaker starts or finishes.
@@ -203,10 +205,10 @@ const reply=inngest.createFunction({id:'one-copy-says-goodbye',triggers:{event:'
  })?.readyCopies?.length===11);
  if(ready)await step.sendEvent('release-the-speaking-queue',{id:id+'-dispatch',...event(id,'speaking.dispatch')});
  let speechDone=false;
- for(let i=0;i<9;i++){
+ for(let i=0;i<3;i++){
   if(await step.run('read-speaking-result-'+i,()=>Boolean(read(id)?.tileStates[tileId]?.speechDone))){speechDone=true;break;}
   const done=await step.waitForEvent('wait-for-speaking-slot-'+i,{
-   event:'goodbye/speech.done',timeout:'10s',
+   event:'goodbye/speech.done',timeout:'30s',
    if:'event.data.meetingId == async.data.meetingId && event.data.tileId == async.data.tileId'
   });
   if(done){speechDone=true;break;}
@@ -258,11 +260,11 @@ const crash=inngest.createFunction({id:'repair-a-crashed-copy',triggers:{event:'
 const attendance=inngest.createFunction({id:'batch-the-attendance',triggers:{event:'goodbye/reply.ack'},batchEvents:{maxSize:4,timeout:'2s',key}},
  async({events,step,runId})=>{
  const id=events[0].data.meetingId;
- const s=await step.run('write-one-attendance-batch',()=>change(id,'batch-'+runId,x=>{
+ const replied=await step.run('write-one-attendance-batch',async()=>(await save(id,'batch-'+runId,x=>{
   const ids=events.map(e=>e.data.tileId).filter(t=>!x.replies.includes(t));x.replies=[...new Set([...x.replies,...ids])];
   x.batchSizes.push(ids.length);log(x,[11],ids.length+' acknowledgements batched. Attendance '+x.replies.length+'/11.',runId,'last');
- }));
- if(s?.replies.length===11)await step.sendEvent('everyone-has-said-bye',{id:id+'-all-replied',...event(id,'all-replied')});
+ }))?.replies.length);
+ if(replied===11)await step.sendEvent('everyone-has-said-bye',{id:id+'-all-replied',...event(id,'all-replied')});
 });
 const chat=inngest.createFunction({id:'batch-the-chat',triggers:{event:'goodbye/chat'},batchEvents:{maxSize:4,timeout:'2s',key}},
  async({events,step,runId})=>effect(step,events[0].data.meetingId,'chat-'+runId,s=>{
@@ -399,8 +401,14 @@ const meeting=inngest.createFunction({id:'leave-one-meeting',triggers:{event:'go
  });
  return {event:'meeting/left',meetingId:id};
 });
+const timedOut=stage=>s=>{if(!closed(s)){s.phase='expired';s.endingReady=true;log(s,[],'Meeting timed out at '+stage+'.');}};
 async function expire(step,id,stage){
- await effect(step,id,'expired-'+stage,s=>{if(!closed(s)){s.phase='expired';s.endingReady=true;log(s,[],'Meeting timed out at '+stage+'.');}});
+ await effect(step,id,'expired-'+stage,timedOut(stage));
  await step.sendEvent('remove-expired-presence',event(id,'counter',{kind:'left'}));
+}
+// The workflow cannot report its own death, so the open tab does it.
+export async function rescue(id){
+ await save(id,'expired-silent',timedOut('a silent spot'));
+ await inngest.send([event(id,'abandoned'),event(id,'counter',{kind:'left'})]);
 }
 export const functions=[meeting,host,input,autoplay,settleWave,quiet,echo,wifi,unmute,speaker,reply,dispatch,crash,attendance,chat,liveCounters,exitTimer,secretary,downloadScorer,...createRoomFunctions(inngest,{local})];

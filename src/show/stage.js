@@ -117,6 +117,14 @@ export class Show{
   const list=faces.length?faces:['polite','lunch','echo','last','enthusiast','muted','boss'].map(role=>({role,avatar:{shape:0,hair:0,accessory:0}}));
   list.forEach((f,i)=>{const c=this.character(f,{bust:false,detail:.5,shadows:false}),x=(i-(list.length-1)/2);c.group.rotation.y=Math.PI-x*.10;c.group.scale.setScalar(1.02);c.group.position.set(x*2.75,2.35-Math.abs(x)*.05+(i%2)*.22,12.6+(i%2)*.7);this.audience.add(c.group);this.crowd.push(c);});
  }
+ // The graphics chip needs a second or two to prepare the set. Resolves once it
+ // can be drawn, without holding up the page.
+ ready(){
+  clearTimeout(this.compiler);const r=this.renderer,x=this.pix,wifi=this.booths.find(b=>b.pixels),jobs=[];
+  // Hotel Wi-Fi is drawn into a tiny picture first, which needs materials of its own.
+  if(wifi){x.scene.add(wifi.actor.group);r.setRenderTarget(x.target);jobs.push(r.compileAsync(x.scene,x.camera));r.setRenderTarget(null);}
+  jobs.push(r.compileAsync(this.scene,this.camera));return Promise.all(jobs);
+ }
  compile(){clearTimeout(this.compiler);this.compiler=setTimeout(()=>{try{this.renderer.compile(this.scene,this.camera);}catch{}},0);}
  scene_(name){return SHOTS[name]||SHOTS.lobby;}
  go(name,{cut=false}={}){if(this.name===name&&!cut)return;this.previous=this.name;this.name=name;this.since=0;if(cut||this.reduced){const s=this.scene_(name);for(const k of NUMERIC)this.p[k]=s[k];this.cut=true;}}

@@ -11,19 +11,27 @@ const mirror=document.createElement('canvas');mirror.width=640;mirror.height=400
 
 export class Theatre{
  constructor({camera,sam}){Object.assign(this,{camera,sam});this.canvas=document.querySelector('#show');this.view=document.querySelector('#view');this.stage=document.querySelector('#stage');this.screens={};this.pointer={x:-1e4,y:-1e4};this.touch=matchMedia('(hover: none)').matches;this.phase='lobby';this.last=performance.now();}
- async open(){
+ // Building the set keeps the page busy for a moment, so the visitor's seat goes
+ // `first`, and everything that can wait comes `after`.
+ async open(first,after){
   const module=await show;
   try{
    if(!module)throw Error('No 3D bundle.');
-   await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]);
+   await Promise.race([Promise.all([document.fonts.ready,first]),new Promise(r=>setTimeout(r,1500))]);
    // Software-only graphics would crawl, so those browsers get the flat set.
    const probe=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:!new URLSearchParams(location.search).has('stage')});if(!probe)throw Error('No graphics hardware.');probe.getExtension('WEBGL_lose_context')?.loseContext();
    this.reaction=document.createElement('canvas');this.reaction.width=640;this.reaction.height=480;
-   this.show=new module.Show(this.canvas,{reduced:reduced.matches});this.show.host(this.reaction);
+   // Behind the curtain the page stays awake: between two pieces of work it can
+   // hear a click or find your seat.
+   const breathe=()=>new Promise(r=>setTimeout(r));this.preparing=true;
+   const stage=this.show=new module.Show(this.canvas,{reduced:reduced.matches});
    this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.flat();});
+   await breathe();stage.host(this.reaction);this.apply(true);
+   await breathe();const set=stage.ready();setTimeout(()=>after(module));
+   await Promise.race([set,new Promise(r=>setTimeout(r,8000))]);this.preparing=false;if(this.show!==stage)return;
    document.body.classList.add('has-3d');this.apply(true);
    requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('is-ready')));
-  }catch{this.flat();}
+  }catch{this.flat();after(module);}
  }
  flat(){this.show=null;document.body.classList.remove('has-3d');document.body.classList.add('no-3d','is-ready');}
  // {phase, tiles, replies, crashed, deadline, samFrame, people, floor, recap, dark}
@@ -50,7 +58,7 @@ export class Theatre{
  // How close the cursor is to a box, 0 to 1: the flashlight in the mic hunt.
  near(r){if(this.touch&&this.pointer.x<-1e3)return .5;const d=Math.hypot(this.pointer.x-r.x-r.w/2,this.pointer.y-r.y-r.h/2);return Math.max(this.touch?.42:.16,Math.min(1,1.35-d/(r.w*1.15)));}
  frame(paintPerson){
-  const s=this.show;if(!s)return;
+  const s=this.show;if(!s||this.preparing)return;
   // Behind an open dialog a few pictures a second are plenty.
   this.beat=(this.beat||0)+1;const calm=document.querySelector('dialog[open]')?6:1;if(this.beat%(s.every*calm))return;
   const now=performance.now(),ms=now-this.last;this.last=now;
