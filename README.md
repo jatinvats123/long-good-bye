@@ -9,11 +9,11 @@ It takes less than a minute. A camera is best, a cartoon of you is fine too.
 <a href="https://the-long-goodbye.onrender.com">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/link-picture.jpg">
-    <img src="docs/film.webp" width="960" alt="A 17 second film of the game. You press a big red Leave button. The show asks for your camera. The host's agenda grows from 3 to 47 items. Everybody waves. Eleven copies of you say goodbye on old televisions. A raised hand cancels the exit. At last a sign says: this meeting could have been an event.">
+    <img src="docs/film.webp" width="960" alt="A 16 second film of the game, played by me. I press a big red Leave button. The host's agenda grows from 3 to 47 items. I wave at my camera. Eleven copies of me say goodbye on old televisions: one yawns, one is sideways, one is frozen with an open mouth. A raised hand cancels the exit. At last a sign says: this meeting could have been an event.">
   </picture>
 </a>
 
-<sub>Filmed on the live site. The person on camera is one of the game's own characters, so nobody had to sit through this meeting.</sub>
+<sub>That's me, trying to leave on the live site. [Watch the full film with sound](docs/full-film.mp4) (48 seconds), because the voices are me too.</sub>
 
 Leaving a meeting is one click. This is the longest way I could find to do it: for one person it takes 31 Inngest runs and about 100 steps.
 
