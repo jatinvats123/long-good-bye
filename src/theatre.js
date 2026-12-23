@@ -70,7 +70,8 @@ export class Theatre{
   if(this.floor?.strokes?.length&&this.guest)paintPerson?.(this.guest,this.floor);
   // Local video and drawings: refresh a few boxes per frame, never all twelve.
   const seated=this.people&&this.phase==='lobby';
-  if(seated){if(this.turn%30===0)for(const p of this.people.slice(0,12))if(p?.portrait?.strokes?.length){const c=this.screen(p.id);paintPerson?.(c,p.portrait);c.fresh=true;}}
+  // A drawn ghost keeps waving the way its owner did.
+  if(seated)for(const p of this.people.slice(0,12))if(p?.portrait?.strokes?.length&&this.turn%(p.ghost&&p.wave?.length?4:30)===0){const c=this.screen(p.id);paintPerson?.(c,p.portrait,p.ghost?p.wave:null);c.fresh=true;}
   if(this.local())for(let k=0;k<3;k++){const i=(this.turn*3+k)%12,id=ORDER[i];if(seated&&this.people[i])continue;const c=this.screen(id);this.camera.draw(c,Math.max(0,i-1),id==='you',t[id],id);if(this.recap)this.lift(c);c.fresh=true;}
   this.turn=(this.turn||0)+1;
   if(this.deadline){s.count=Math.max(0,(this.deadline-Date.now())/1000);this.total=Math.max(this.total||0,s.count);s.left=s.count/this.total;}else this.total=0;

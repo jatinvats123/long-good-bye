@@ -261,7 +261,7 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();Buzzer.hit();sendAction(phase==='wave'?'wave':phase==='host'?'host':'decline');
  }
 });
-const paintPerson=(canvas,portrait)=>drawPortrait(canvas.getContext('2d'),portrait,canvas.width,canvas.height);
+const paintPerson=(canvas,portrait,wave)=>drawPortrait(canvas.getContext('2d'),portrait,canvas.width,canvas.height,'',wave,Date.now());
 let lastTick=0;
 function animate(){
  requestAnimationFrame(animate);

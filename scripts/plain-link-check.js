@@ -33,7 +33,7 @@ try{
  await ann.waitForFunction(()=>document.querySelectorAll('.is-recap .recap-plate').length===12,{},{timeout:20000});
  assert.match(await ann.locator('#ending-head').textContent(),/You lit all 12\./);
  const saved=ann.waitForEvent('download');await ann.locator('#room-minutes').click();await saved;
- await ann.locator('#ghost-yes').click();await ann.getByText('Ghost saved. Thank you.').waitFor();
+ await ann.locator('#ghost-yes').click();await ann.getByText('Your ghost stays. Bye!').waitFor();
  // One more quick sync: back to a lobby, together with whoever is waiting there.
  await ann.locator('#room-again').click();await ann.locator('#room-leave:not(:disabled)').waitFor({timeout:20000});mark('annAgain');
  assert.equal(await scene(ann),'lobby');assert.equal(await room(ann),await room(cleo),'She joins the person who is already waiting');
