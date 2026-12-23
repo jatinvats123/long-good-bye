@@ -4,7 +4,7 @@ import { drawPortrait } from './portrait.js';
 import { Buzzer } from './buzzer.js';
 import { drawPhotoStrip } from './photos.js';
 import { icon } from './icons.js';
-import { esc,wall,wings,spoken,words,alone,madeFor,offAir } from './wall.js';
+import { esc,wall,wings,spoken,words,alone,madeFor,offAir,yourTurn } from './wall.js';
 import { featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s);
 const count=(n,one,many)=>n+' '+(n===1?one:many);
@@ -12,7 +12,7 @@ const SLOW=12000;
 const put=(el,html)=>{if(el&&el.html!==html){el.html=html;el.innerHTML=html;return true;}};
 
 export class Room{
- constructor({camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow,opening}){Object.assign(this,{camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow,opening});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';this.asked=new Promise(r=>this.answered=r);
+ constructor({camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow,lowerHow,opening}){Object.assign(this,{camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow,lowerHow,opening});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';this.asked=new Promise(r=>this.answered=r);
   // A tab nobody looks at gives up its place in the next goodbye, and takes it back at once.
   document.addEventListener('visibilitychange',()=>{if(this.active)this.pulse(document.hidden?'away':'');});
  }
@@ -97,6 +97,7 @@ export class Room{
  reject(){this.waiting=true;this.rejected=true;clearInterval(this.heartbeat);this.live?.stop();sessionStorage.removeItem('goodbye-room');this.render();}
  async action(action,data={},again=true){
   if(!this.session||this.waiting)return false;
+  if(action==='decline')this.camera.gestureSent=true;
   try{if(action==='wave'){this.sound.start().then(()=>this.soundUI?.()).catch(()=>{});this.camera.capture();this.theatre.wave();data.wave=this.camera.portrait.wave;}
    await this.api('/'+this.session.room+'/action',{action,requestId:crypto.randomUUID(),...(this.state?.round?{roundId:this.state.round.id}:{}),...data});if(action==='wave')this.waveSent=this.state.round.id;
   }catch(e){
@@ -120,6 +121,10 @@ export class Room{
  showFace(){return this.action('portrait',{portrait:this.camera.portrait.value});}
  changed(){
   const s=this.state;if(!s){this.render();return;}
+  // Between the spotlight and the next countdown the room is in no scene for a
+  // moment. Nobody needs to see that.
+  if(s.phase==='goodbyes'&&(this.pause||this.lastPhase==='spotlight')){this.pause??=setTimeout(()=>{this.pause=null;this.lastPhase='';this.changed();},2500);return;}
+  clearTimeout(this.pause);this.pause=null;
   const late=this.late(s);
   // This goodbye began without you. The plain link finds you another lobby; in a
   // friend's room you wait for the next one.
@@ -142,7 +147,7 @@ export class Room{
  cameraKey(){return '<button id="room-camera" class="key" aria-pressed="'+this.camera.active+'">'+icon('camera')+'<span>'+(this.camera.active?'Camera on':'Use my camera')+'</span></button>';}
  // Whoever was pulled along by somebody else can still get on television.
  lateKey(){return this.camera.active||this.camera.chosen?'':this.cameraKey();}
- keys(){return this.cameraKey()+'<button id="record-bye" class="key">'+icon('mic')+'<span>Record my bye</span></button><p class="key-links"><button id="room-draw">Change my face</button><button id="room-link">Copy join link</button><button id="private-room">Private meeting</button></p><p id="mode-label" class="fine">'+(this.camera.active?'Camera on. Other people only see a cartoon.':'Camera and mic are optional.')+'</p>';}
+ keys(){return this.cameraKey()+'<button id="record-bye" class="key">'+icon('mic')+'<span>Record my bye</span></button><p class="key-links"><button id="room-draw">Change my face</button><button id="room-link">Copy join link</button><button id="private-room">Private meeting</button></p><p id="mode-label" class="fine">'+(this.camera.active?'Camera on. Other people only see a cartoon.':'Optional. Your video never leaves this device.')+'</p>';}
  bind(){
   const on=(id,call)=>{const b=$('#'+id);if(b)b.onclick=()=>Promise.resolve(call(b)).catch(e=>this.error(e.message));};
   on('room-camera',async b=>{b.disabled=true;if(this.camera.active)this.camera.stop();else if(!await this.camera.start())this.error(this.camera.excuse,false);this.refresh();});
@@ -185,7 +190,7 @@ export class Room{
    else if(phase==='host')stage.innerHTML='<div class="flat-sam"><canvas data-sam width="640" height="480" aria-hidden="true"></canvas></div>';
    else if(grid){if(!stage.querySelector('[data-copy]'))stage.innerHTML=wall({attr:'data-copy',joined:true});}
    else if(phase==='complete'&&this.lights.recapping){if(!stage.querySelector('.is-recap'))stage.innerHTML=this.lights.wall();}
-   else stage.innerHTML=(phase==='spotlight'?'':wings())+flat;
+   else stage.innerHTML=(phase==='spotlight'?floor?'':yourTurn(this.lowerHow()):wings())+flat;
    const heading={host:'Sam is wrapping up',wave:'Wave goodbye to the whole room',goodbyes:'Everyone wants to say goodbye',countdown:'',spotlight:floor?'Nobody is leaving yet':'The floor is yours'}[phase]??'One last goodbye';
    if(phase==='lobby')panel.innerHTML='';
    else if(phase==='complete'){
@@ -210,9 +215,9 @@ export class Room{
    phase==='complete'?{id:'room-again',lines:['One more','quick sync?'],label:'One more quick sync?',press:()=>this.again().catch(e=>this.error(e.message))}:
    {id:'wait-button',lines:phase==='spotlight'?['Please','listen']:['Not yet'],locked:true});
   const timeout=s.round?.timeouts.includes(me),prompt=$('#room-prompt');
-  const line=phase==='spotlight'?s.spotlight.name+' raised their hand. Go ahead.':phase==='countdown'?'Leaving together. Any raised hand stops everyone.':phase==='host'?(s.round.leaver===me?'':'Someone pressed Leave. ')+'The host just needs one second.':timeout?'Everyone left without you. Your wave timed out.':phase==='wave'?this.waveHow():s.phase==='wave'?'Your wave is in. Waiting for everyone else.':'Eleven copies of each person are saying goodbye. Only you can see yours.';
+  const line=phase==='spotlight'?floor?s.spotlight.name+' raised their hand. Go ahead.':'You raised your hand. Now everyone thinks you have a question.':phase==='countdown'?s.stats.cancelled?'Let’s try that again. Hands down this time.':'Leaving together. Any raised hand stops everyone.':phase==='host'?(s.round.leaver===me?'':'Someone pressed Leave. ')+'The host just needs one second.':timeout?'Everyone left without you. Your wave timed out.':phase==='wave'?this.waveHow():s.phase==='wave'?'Your wave is in. Waiting for everyone else.':'Eleven copies of each person are saying goodbye. Only you can see yours.';
   if(prompt&&prompt.textContent!==line)prompt.textContent=line;
-  this.say(this.sound.hold&&!this.sound.lines.speaking&&hasCopies?'Your exit is important to us. Please hold.':late?'They are still saying goodbye. You get the next one.':phase==='lobby'?'One meeting. Twelve versions of you. Just try to leave.':phase==='complete'?'This meeting could have been an event.':line);
+  this.say(this.sound.hold&&!this.sound.lines.speaking&&hasCopies&&phase!=='countdown'?'Your exit is important to us. Please hold.':late?'They are still saying goodbye. You get the next one.':phase==='lobby'?'One meeting. Twelve versions of you. Just try to leave.':phase==='complete'?'This meeting could have been an event.':line);
   // On camera, the others still see your cartoon. That one is "you, to them".
   put(panel.querySelector('[data-person="'+CSS.escape(me)+'"] strong'),this.camera.onAir?'You, to them':'You');
   for(const m of shown){const el=panel.querySelector('[data-person="'+CSS.escape(m.id)+'"]');if(el){el.classList.toggle('speaking',m.action==='bye');const text=m.action==='bye'?'Bye!':m.action==='queued'?'In the queue':m.action==='wave'?'Waving':'',a=el.querySelector('.person-action');if(a.textContent!==text)a.textContent=text;}}

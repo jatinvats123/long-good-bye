@@ -51,7 +51,7 @@ export class Camera{
   this.eyes?.close();this.eyes=null;delete this.video.dataset.sees;
   this.forget();
  }
- forget(){this.frames=[];this.moments={};this.positions=[];this.recordUntil=this.waveAt=this.lastSample=0;}
+ forget(){this.counted=false;this.frames=[];this.moments={};this.positions=[];this.recordUntil=this.waveAt=this.lastSample=0;}
  // You have left, so the camera goes off at once. The ending is a rerun.
  rest(){
   if(!this.active)return;
@@ -126,8 +126,9 @@ export class Camera{
  // What your hand is doing: waving, raised, or finally down.
  follow(hand,now){
   if(!hand?.open){
-   if(this.phase!=='spotlight'||this.gestureSent||now-this.phaseAt<2000)return;
-   this.downSince||=now;if(now-this.downSince>1200)this.gesture('decline');
+   this.downSince||=now;
+   if(now-this.downSince>500)this.counted=false;
+   if(this.phase==='spotlight'&&now-Math.max(this.downSince,this.phaseAt+2000)>1200)this.gesture('decline');
    return;
   }
   this.downSince=0;
@@ -139,8 +140,13 @@ export class Camera{
    this.positions=[...this.positions,{x:hand.tip,t:now}].filter(p=>p.t>now-2500);
    const xs=this.positions.map(p=>p.x),held=now-this.positions[0].t,moved=Math.max(...xs)-Math.min(...xs)>.015;
    if(xs.length>=3&&held>=(moved?500:1200))this.gesture('wave');
-  }else if(this.phase==='countdown'&&now-this.phaseAt>600)this.gesture('raise');
+  }else if(this.phase==='spotlight')this.counted=true;
+  // A raised hand stops the exit once. It has to come down before it counts again,
+  // or whoever keeps it up would never get out.
+  else if(this.phase==='countdown'&&now-this.phaseAt>600&&!this.counted){this.counted=true;this.gesture('raise');}
  }
+ // Down for a moment already: the room may say goodbye to your question.
+ get lowered(){return this.phase==='spotlight'&&(this.gestureSent||this.active&&this.downSince>0&&performance.now()-Math.max(this.downSince,this.phaseAt+1200)>500);}
  gesture(name){if(this.gestureSent)return;this.gestureSent=true;this.onGesture(name);}
 
  /* ---------- cutting the moments ---------- */

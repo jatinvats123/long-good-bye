@@ -77,6 +77,11 @@ body:not([data-phase=lobby],[data-phase=alone],[data-phase=expired]) .call .meet
 [data-layout=beside]:is([data-phase=goodbyes],[data-phase=mic-hunt],[data-phase=wrap],[data-recap]) #view{inset:calc(var(--top) + 12px) calc(var(--side) + 18px) 10px 9px}
 .stage{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 
+/* ---------- the spotlight: the whole room waits for you ---------- */
+.your-turn{position:absolute;z-index:2;left:0;right:calc(var(--side) + 9px);top:calc(var(--top) + 6.6dvh);display:grid;justify-items:center;gap:.5em;padding:0 14px;text-align:center;font-size:clamp(17px,1.5vw,25px)}
+.your-turn strong{font:400 2.3em/1.1 Shrikhand,serif;color:var(--cream);text-shadow:0 .07em 0 #5f0f0b,0 .14em .35em #1a0502}
+.your-turn span{padding:.3em .85em .36em;border-radius:var(--round);background:var(--gold);color:var(--ink);font-weight:600;line-height:1.2;box-shadow:0 4px 0 #b06a0a}
+
 /* ---------- the opening: nothing but televisions and one line ---------- */
 [data-phase=reveal]{--desk:84px}
 [data-phase=reveal] #view{inset:calc(var(--top) + 9px) 8px calc(var(--desk) + 17px)!important}
@@ -132,6 +137,9 @@ body:not([data-phase=lobby],[data-phase=alone],[data-phase=expired]) .call .meet
 .key:disabled{background:#7c5a42;color:#f2dcbc;box-shadow:0 4px 0 #563a28;transform:none}
 .key.is-quiet{background:#5a2210;color:var(--cream);box-shadow:0 4px 0 #35110a}.key.is-quiet:hover{background:#7a3216}
 .key.is-hot{background:var(--red);color:#fff8e8;box-shadow:0 4px 0 var(--wine)}.key.is-hot:hover{background:#ea3a2c}
+/* The show is best with your own face, so your camera gets the light. */
+[data-phase=lobby] .key:is(#room-camera,#camera-toggle)[aria-pressed=false],.casting .is-hot:enabled{position:relative;background:linear-gradient(#ffe07a,var(--gold) 55%,#ffb21f);color:#4a1206;box-shadow:0 4px 0 #b06a0a,0 0 0 3px #fff4d6}
+[data-phase=lobby] .key:is(#room-camera,#camera-toggle)[aria-pressed=false]::before{content:'Best way to play';content:'Best way to play' / '';position:absolute;left:50%;top:-17px;translate:-50% 0;padding:3px 10px 4px;border-radius:8px;background:var(--red);color:#fff8e8;font-size:13px;line-height:1.15;white-space:nowrap;box-shadow:0 2px 0 var(--wine)}
 #ghost-yes:disabled{opacity:1;color:var(--ink);background:var(--butter);box-shadow:none}
 .key-links{display:flex;flex-wrap:wrap;gap:4px 20px;width:100%}
 [data-layout=front] .key-links,[data-layout=front] .fine{justify-content:flex-end;text-align:right}
@@ -258,7 +266,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 /* The camera question. Its frame is a window onto the show, not something to draw on. */
 .casting .canvas-frame{margin-bottom:20px}.casting .canvas-frame canvas{cursor:default;touch-action:auto}
-.casting .key{min-height:52px;font-size:17px}.casting .is-hot:disabled{background:#4d0805;color:#f2c9a0;box-shadow:0 4px 0 #360503}.casting[data-scene=live] .is-hot{background:var(--gold);color:#4a1206;box-shadow:0 4px 0 var(--amber)}
+.casting .key{min-height:52px;font-size:17px}.casting .is-hot:enabled{font-size:18px}.casting #casting-draw{background:#5f0f0b;color:#ffe9c4;box-shadow:0 4px 0 #3b0704}.casting #casting-draw:hover{background:#78140f}.casting .is-hot:disabled{background:#4d0805;color:#f2c9a0;box-shadow:0 4px 0 #360503}.casting[data-scene=live] .is-hot{background:var(--gold);color:#4a1206;box-shadow:0 4px 0 var(--amber)}
 .dialog-note{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:17px;font-size:15.5px;color:var(--butter)}
 #avatar-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:20px}
 .avatar-choice{border:0;border-radius:var(--round);background:var(--butter);color:#4a1206;padding:6px 6px 9px;font-weight:600;font-size:16.5px;line-height:1.2;box-shadow:0 4px 0 var(--amber);transition:transform .1s,background .15s}
@@ -266,6 +274,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .avatar-choice:hover{background:#fff1c9;transform:translateY(-2px)}.avatar-choice:active{transform:translateY(3px);box-shadow:0 1px 0 var(--amber)}
 
 /* ---------- motion: entrances, a calling buzzer, nothing idle ---------- */
+@keyframes light{0%,100%{box-shadow:0 4px 0 #b06a0a,0 0 0 3px #fff4d6,0 0 8px 2px #ffc53a55}50%{box-shadow:0 4px 0 #b06a0a,0 0 0 3px #fff4d6,0 0 30px 9px #ffc53acc}}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @keyframes drop{from{opacity:0;transform:translateY(-14px)}}
 @keyframes named{from{opacity:0}}
@@ -277,8 +286,9 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  .recap>*{animation:pop .45s var(--ease) calc(.55s + var(--i)*70ms) backwards}
  .is-now .bulb-name{animation:named .3s ease-out .2s backwards}
  .panel>*{animation:pop .5s var(--ease) backwards}.panel>:nth-child(2){animation-delay:.07s}.panel>:nth-child(3){animation-delay:.14s}.panel>:nth-child(n+4){animation-delay:.21s}
+ [data-phase=lobby] .key:is(#room-camera,#camera-toggle)[aria-pressed=false],.casting .is-hot:enabled{animation:light 1.7s ease-in-out infinite}
  .is-calling{animation:call 1.7s ease-in-out infinite}.is-calling:hover{animation:none}
- .tile-bubble:not(:empty){animation:pop .32s var(--ease)}
+ .tile-bubble:not(:empty),.your-turn strong.is-new{animation:pop .32s var(--ease)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -320,6 +330,8 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  [data-layout=front] .buzzer{width:206px;margin:2px 0 4px}[data-phase=lobby] .buzzer{width:196px}.buzzer-slot{min-height:auto}
  [data-layout=front] .keys{justify-self:center;justify-content:center;gap:10px;max-width:none}[data-layout=front] .key{min-height:44px}
  [data-layout=front] :is(.key-links,.fine){justify-content:center;text-align:center;font-size:15px}[data-layout=front] .fine{font-size:14px}
+ .your-turn{right:0;top:calc(var(--top) + 26px);font-size:min(12.5px,3.2vw);gap:.4em}.your-turn span{font-size:min(13.5px,3.4vw)}
+ [data-phase=lobby] .key:is(#room-camera,#camera-toggle)[aria-pressed=false]::before{left:4px;translate:0;font-size:12px;padding:3px 8px}
  [data-layout=front] .key-links{gap:2px 14px}[data-layout=front] :is(.key-links button,.key-links a){font-size:14.5px}
  [data-layout=front] .countdown-note{text-align:center;font-size:20px}
  [data-phase=lobby]{--desk:352px}#view{top:calc(var(--top) + 24px)!important}[data-layout=front] #view{bottom:var(--desk)}:is([data-phase=lobby],[data-phase=host]) #mode-label{display:none}
@@ -406,6 +418,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .no-3d .recap>.bulb{left:.4em;top:.4em;bottom:auto}.no-3d .recap-plate{inset:auto 0 0;border-radius:0;box-shadow:none}
 .no-3d :is(.flat-you,.flat-sam){display:block;position:absolute;left:50%;bottom:44px;translate:-50% 0;height:min(66%,430px);max-width:88%;aspect-ratio:8/5.6;border:9px solid #97160f;outline:3px solid var(--gold);outline-offset:-9px;border-radius:20px;overflow:hidden;background:var(--butter)}
 .no-3d :is(.flat-you,.flat-sam)>span{position:absolute;inset:auto 0 0;padding:7px;text-align:center;font:400 24px/1.1 Shrikhand,serif;color:var(--wine);background:var(--gold)}
+.no-3d .your-turn{right:0;top:2.6dvh}.no-3d[data-phase=spotlight] .flat-you{top:58%;width:min(520px,66%)}
 .no-3d .flat-sam canvas{display:block;width:100%;height:100%}
 .no-3d[data-layout=beside] :is(.flat-you,.flat-sam){bottom:auto;top:50%;translate:-50% -50%;height:auto;width:min(620px,78%)}.no-3d[data-layout=beside] .flat-sam{aspect-ratio:4/3;width:min(620px,78%,92dvh)}
 .no-3d[data-phase=lobby] :is(.flat-you,.flat-sam){height:min(54%,430px)}

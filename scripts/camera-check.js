@@ -31,7 +31,10 @@ async function wholeShow(){
  await p.waitForTimeout(3000);assert.ok(!actions.includes('wave'),'Sitting still is not a wave');await hand(p,'wave');
  await phase(p,'goodbyes',8000);assert.ok(actions.includes('wave'),'The wave was seen by the hand model');await hand(p,'down');await p.waitForTimeout(3000);await p.screenshot({path:'test-results/camera-goodbyes.png'});
  await phase(p,'countdown');await p.waitForTimeout(700);await hand(p,'up');await phase(p,'spotlight',9000);assert.ok(actions.includes('raise'),'A raised hand stops everybody');
- await p.waitForTimeout(1500);await hand(p,'down');await phase(p,'complete',30000);assert.ok(actions.includes('decline'),'Lowering it gives the floor back');
+ await p.getByText('Put your hand down to get out, or hit the button.').waitFor();await p.waitForTimeout(1500);await hand(p,'down');await p.getByText('Okay. Never mind.').waitFor({timeout:5000});
+ await phase(p,'countdown');assert.ok(actions.includes('decline'),'Lowering it gives the floor back');
+ // Raised again and never lowered: that stops the exit once more, not for ever.
+ await p.waitForTimeout(700);await hand(p,'up');await phase(p,'spotlight',9000);await phase(p,'countdown',20000);await phase(p,'complete',12000);assert.equal(actions.filter(a=>a==='raise').length,2,'One raised hand counts once');
  assert.deepEqual(await camera(p),{asked:1,live:false,on:false},'The camera is off once you have left');await p.getByText('Camera off. These are reruns.').waitFor();
  await p.waitForFunction(()=>document.querySelectorAll('.is-recap .recap-plate').length===12,{},{timeout:20000});await p.waitForTimeout(2000);await p.screenshot({path:'test-results/camera-recap.png'});
  const strip=p.waitForEvent('download');await p.getByRole('button',{name:'Download your photo strip'}).click();await strip;

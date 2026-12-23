@@ -103,3 +103,15 @@ After the question for your camera twelve televisions switch on, all of them you
   wall of goodbyes from about 40 to 60.
 - The final screen has a plain "Play again" link next to the red button. If the
   connection drops just as the game ends, "Reconnecting" no longer stays there.
+
+## A raised hand, 23 December 2026
+
+The first recording with a real hand showed two mistakes: nothing said that the hand
+has to come down, and a hand that stayed up cancelled every new countdown.
+
+- The room now talks to whoever raised a hand ("Yes? Go ahead.") and says how to get
+  out. One raised hand stops the exit once. It has to come down before it counts again.
+- `camera-check.js` raises a hand and lowers it, then raises it and keeps it up: two
+  cancelled exits, and then everybody is out.
+- The camera button is the brightest one on the start screen and in the question after
+  Leave. Drawing stays one click away.

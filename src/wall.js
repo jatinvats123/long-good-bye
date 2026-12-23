@@ -39,4 +39,13 @@ export function spoken(lines){
 export const madeFor=()=>'<p class="fine made-for">Made for <a href="'+CONTEST.url+'" target="_blank" rel="noopener">'+CONTEST.name+'</a></p>';
 // At the ending your face is still on every television, so say why.
 export const offAir=camera=>camera.rerun?'<p class="fine off-air">Camera off. These are reruns.</p>':'';
+// Your hand was taken as a question. The room gets less and less patient, and
+// tells you how to get out of it.
+const TURN=['Yes? Go ahead.','Everybody is listening.','Take your time.','We can do this all day.'];
+export const yourTurn=how=>'<div class="your-turn" role="status"><strong>'+TURN[0]+'</strong><span>'+esc(how)+'</span></div>';
+export function askAgain(lowered){
+ const el=document.querySelector('.your-turn strong');if(!el)return;el.since??=performance.now();
+ const n=Math.floor((performance.now()-el.since)/2600),line=lowered?'Okay. Never mind.':TURN[Math.min(n,TURN.length-1)];
+ if(el.textContent!==line){el.textContent=line;el.classList.remove('is-new');void el.offsetWidth;el.classList.add('is-new');}
+}
 export const alone=(name='You')=>'<div class="flat-you">'+mediaFrame(name)+'<span>'+esc(name)+'</span></div>';

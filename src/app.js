@@ -10,7 +10,7 @@ import { Opening } from './opening.js';
 import { Buzzer } from './buzzer.js';
 import { drawPortrait } from './portrait.js';
 import { icon } from './icons.js';
-import { esc,wall,wings,alone,madeFor,offAir } from './wall.js';
+import { esc,wall,wings,alone,madeFor,offAir,yourTurn,askAgain } from './wall.js';
 import { Lights,featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s),stage=$('#stage'),panel=$('#panel'),controls=$('#controls');
 let state=null,session=null,phase='lobby',busy=false,lastSpeaking=null,joined=new Set(),restore=false,waveSent=false;
@@ -27,7 +27,7 @@ const lights=new Lights({onRecap:()=>{
  if(room.active)room.render();else setScene(phase,live(state));
  stage.innerHTML=lights.wall();const head=$('#ending-head');if(head)head.outerHTML=lights.head('');panel.scrollTop=0;
 }});
-const room=new Room({camera,sound,sam,theatre,opening,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,waveHow:()=>waveHow(),privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
+const room=new Room({camera,sound,sam,theatre,opening,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,waveHow:()=>waveHow(),lowerHow:()=>lowerHow(),privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
  phase=room.looking(s);lights.watch({game:s.round?.id||s.code,trace:s.round?s.trace:[],since:s.startedAt||0,state:s,room:true});state={...s,id:s.code,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
 }});
 
@@ -51,10 +51,11 @@ const people=n=>n+(n===1?' person':' people');
 function cameraKey(){return '<button id="camera-toggle" class="key" aria-pressed="'+camera.active+'">'+icon('camera')+'<span>'+(camera.active?'Camera on':'Use my camera')+'</span></button>';}
 // The camera only counts once somebody is looking through it.
 const waveHow=()=>camera.eyes?.sees.hand?'Wave an open hand at your camera, or hit the buzzer.':matchMedia('(hover: none)').matches?'Swipe from side to side, or hit the buzzer.':'Shake your cursor from side to side, or hit the buzzer.';
+const lowerHow=()=>camera.eyes?.sees.hand?'Put your hand down to get out, or hit the button.':'Hit the button to get out.';
 function updateCameraUI(){
  if($('#wave-how')&&!waveSent)$('#wave-how').textContent=waveHow();
  document.body.classList.toggle('camera-active',camera.active);
- const label=$('#mode-label');if(label&&!room.active)label.textContent=camera.active?'Camera on. Video stays on this device.':'Camera and mic are optional.';
+ const label=$('#mode-label');if(label&&!room.active)label.textContent=camera.active?'Camera on. Video stays on this device.':'Optional. Your video never leaves this device.';
  const b=$('#camera-toggle');if(b){b.querySelector('span').textContent=camera.active?'Camera on':'Use my camera';b.setAttribute('aria-pressed',String(camera.active));}
  theatre.apply();
 }
@@ -128,8 +129,8 @@ function updateGrid(){
 function renderSpotlight(){
  sound.play('interrupt');
  panel.innerHTML='<h2>You raised your hand. Go ahead.</h2><p>Your goodbye wave was taken as a request to speak. The whole room is waiting.</p>'+featureCard();
- stage.innerHTML=alone();
- controls.innerHTML='<p class="fine">'+(camera.active?'Lower your hand, or press <kbd>Space</kbd>':'Keyboard: <kbd>Space</kbd>')+'</p>';
+ stage.innerHTML=yourTurn(lowerHow())+alone();
+ controls.innerHTML='<p class="fine">Keyboard: <kbd>Space</kbd></p>';
  Buzzer.set({id:'decline-button',lines:['I have','nothing','to add'],label:'I have nothing to add',call:true,press:()=>sendAction('decline')});
  setCaption('Actually, one quick thing.');updateCameraUI();
 }
@@ -214,6 +215,7 @@ async function sendAction(action,payload={}){
  if(action==='wave'&&(phase!=='wave'||waveSent)||action==='decline'&&phase!=='spotlight')return;
  try{
   if(action==='wave'){camera.capture();theatre.wave();waveMeter(3);}
+  if(action==='decline')camera.gestureSent=true;
   await api('/api/meetings/'+session.id+'/action',{action,...payload,requestId:crypto.randomUUID()});
   if(action==='wave'&&$('#wave-how')){waveSent=true;$('#wave-how').textContent='Lovely wave. Now everyone wants a turn.';$('#wave-how').className='good';Buzzer.set({id:'wave-button',lines:['Wave','sent'],locked:true});}
  }catch(e){setError(e.message);}
@@ -265,7 +267,7 @@ const paintPerson=(canvas,portrait,wave)=>drawPortrait(canvas.getContext('2d'),p
 let lastTick=0;
 function animate(){
  requestAnimationFrame(animate);
- theatre.frame(paintPerson);lights.tick();
+ theatre.frame(paintPerson);lights.tick();askAgain(camera.lowered);
  if(room.active)room.animate();
  // Flat pictures are only drawn when there is no 3D stage to show them.
  else if(!theatre.show){
