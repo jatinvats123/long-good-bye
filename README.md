@@ -63,10 +63,10 @@ flowchart TD
   speak --> bye["Bye! Bye! Bye!<br/>batching"]
   bye --> door["Six seconds to the exit<br/>sleep and cancel"]
   copies --> door
-  door -- "somebody raises a hand" --> floor["They have the floor"]
-  floor --> door
   door --> out(["This meeting could have been an event"])
   out --> notes["The minutes, by one of two AI notetakers<br/>agent evals"]
+  door -- "somebody raises a hand" --> floor["They have the floor"]
+  floor --> door
 ```
 
 ## What is real and what is a joke
