@@ -14,9 +14,11 @@ test('every link in the documents leads somewhere, and code links to the right l
    if(/^https?:/.test(to))continue;
    const[path,anchor]=to.split('#'),file=path?join(dirname(page),path).replaceAll('\\','/'):page;
    assert.ok(existsSync(here(file)),page+' links to '+to+', which does not exist');
-   if(/^L\d+$/.test(anchor||'')){
-    const line=read(file).split('\n')[Number(anchor.slice(1))-1]||'',word=name.replaceAll('`','');
-    assert.ok(line.includes(word),page+': '+to+' should show '+word+', but that line is: '+line.slice(0,90));lines++;
+   const spot=/^L(\d+)(?:-L(\d+))?$/.exec(anchor||'');
+   if(spot){
+    const shown=read(file).split('\n').slice(spot[1]-1,spot[2]||spot[1]),word=name.replaceAll('`','');
+    assert.ok(shown[0]?.includes(word),page+': '+to+' should show '+word+', but it starts with: '+shown[0]?.slice(0,90));
+    assert.ok(shown.every(l=>l.length<=100),page+': '+to+' has a line that is too long to read on GitHub');lines++;
    }else if(anchor){
     const titles=read(file).split('\n').filter(l=>/^#+ /.test(l)).map(l=>l.replace(/^#+ /,'').toLowerCase().replace(/[^\w\s-]/g,'').trim().replaceAll(' ','-'));
     assert.ok(titles.includes(anchor),page+' links to the missing heading #'+anchor);

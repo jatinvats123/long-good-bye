@@ -30,22 +30,22 @@ People who open the link at the same time land in the same room, and they have t
 
 ## The twelve features
 
-One visit uses all twelve. Each link goes to the line that does it.
+One visit uses all twelve. Each link goes to the lines that do it.
 
 | Day | Feature | What you see | Code |
 |---:|---|---|---|
-| 1 | **Durable steps** | Sam's agenda grows one saved step at a time. If the server dies in the middle of a goodbye, the goodbye carries on when it is back. | [`step.run`](server/rooms-workflow.js#L18) |
-| 2 | **Fail fast** | Your frozen laptop tries to join as well. You are already here, so its run fails at once, without retries. | [`NonRetriableError`](server/rooms-workflow.js#L100) |
-| 3 | **Invoke** | Nobody can say goodbye before they have found the unmute button. That is a function of its own. | [`step.invoke`](server/rooms-workflow.js#L121) |
-| 4 | **Wait for event** | The run waits for your wave. If you never wave, everyone leaves without you. | [`step.waitForEvent`](server/rooms-workflow.js#L119) |
-| 5 | **Sleep and cancel** | The exit sleeps for six seconds. A raised hand cancels it. | [`cancelOn`](server/rooms-workflow.js#L167) |
-| 6 | **Concurrency keys** | Only three people in a room may speak at once, even if a hundred are leaving. | [`concurrency`](server/rooms-workflow.js#L136) |
-| 7 | **Throttling** | The copy on hotel Wi-Fi gets one new picture a second, never more. | [`throttle`](server/rooms-workflow.js#L153) |
-| 8 | **Debounce** | Wave like mad. It still counts as one goodbye. | [`debounce`](server/rooms-workflow.js#L103) |
-| 9 | **Fan-out** | One Leave starts a separate goodbye for every person in the room. | [`step.sendEvent`](server/rooms-workflow.js#L185) |
-| 10 | **Priority** | Whoever pressed Leave speaks first. | [`priority`](server/rooms-workflow.js#L136) |
-| 11 | **Batching** | The "Bye!" messages are written together, up to five at a time. | [`batchEvents`](server/rooms-workflow.js#L148) |
-| 12 | **Agent Evals** | One of two AI notetakers writes the minutes, Corporate or Brutally Honest. It scores if somebody downloads them. | [`group.experiment`](server/rooms-workflow.js#L206), [`createDefer`](server/rooms-workflow.js#L175) |
+| 1 | **Durable steps** | Sam's agenda grows one saved step at a time. If the server dies in the middle of a goodbye, the goodbye carries on when it is back. | [`step.run`](server/rooms-workflow.js#L38) |
+| 2 | **Fail fast** | Your frozen laptop tries to join as well. You are already here, so its run fails at once, without retries. | [`NonRetriableError`](server/rooms-workflow.js#L267-L269) |
+| 3 | **Invoke** | Nobody can say goodbye before they have found the unmute button. That is a function of its own. | [`step.invoke`](server/rooms-workflow.js#L336) |
+| 4 | **Wait for event** | The run waits for your wave. If you never wave, everyone leaves without you. | [`step.waitForEvent`](server/rooms-workflow.js#L323-L330) |
+| 5 | **Sleep and cancel** | The exit sleeps for six seconds. A raised hand cancels it. | [`step.sleep`](server/rooms-workflow.js#L566), [`cancelOn`](server/rooms-workflow.js#L555) |
+| 6 | **Concurrency keys** | Only three people in a room may speak at once, even if a hundred are leaving. | [`concurrency`](server/rooms-workflow.js#L404) |
+| 7 | **Throttling** | The copy on hotel Wi-Fi gets one new picture a second, never more. | [`throttle`](server/rooms-workflow.js#L488) |
+| 8 | **Debounce** | Wave like mad. It still counts as one goodbye. | [`debounce`](server/rooms-workflow.js#L277) |
+| 9 | **Fan-out** | One Leave starts a separate goodbye for every person in the room. | [`step.sendEvent`](server/rooms-workflow.js#L670-L680) |
+| 10 | **Priority** | Whoever pressed Leave speaks first. | [`priority`](server/rooms-workflow.js#L405) |
+| 11 | **Batching** | The "Bye!" messages are written together, up to five at a time. | [`batchEvents`](server/rooms-workflow.js#L457) |
+| 12 | **Agent Evals** | One of two AI notetakers writes the minutes, Corporate or Brutally Honest. It scores if somebody downloads them. | [`group.experiment`](server/rooms-workflow.js#L745-L759), [`createDefer`](server/rooms-workflow.js#L590-L635) |
 
 Press **Behind the goodbye** while you play to see the real runs. At the end, the twelve televisions show what each feature did in your own goodbye.
 
