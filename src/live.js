@@ -24,5 +24,6 @@ export class Live{
  }
  async look(){this.heard=Date.now();try{await this.snapshot();}catch{}}
  pause(ms){return new Promise(resolve=>{this.wake=resolve;this.timer=setTimeout(resolve,Math.max(0,ms));});}
- stop(){this.stopped=true;clearInterval(this.watch);clearTimeout(this.timer);this.wake?.();this.reader?.cancel().catch(()=>{});this.stream?.close();}
+ // Nobody is listening any more, so there is nothing to say about the connection.
+ stop(){if(!this.stopped)this.status?.('');this.stopped=true;clearInterval(this.watch);clearTimeout(this.timer);this.wake?.();this.reader?.cancel().catch(()=>{});this.stream?.close();}
 }

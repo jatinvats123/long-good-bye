@@ -27,8 +27,8 @@ try{
  }));
  // They leave a few seconds apart, so the plug is pulled in three different scenes.
  for(const p of people){
-  if(p!==people[0])await pause(8000);
-  await p.locator('#room-leave').click();await drawInstead(p);
+  if(p!==people[0])await pause(4000);
+  await p.locator('#room-leave').click();await drawInstead(p);await p.waitForFunction(()=>document.body.dataset.phase==='host',{},{timeout:20000});
  }
  await pause(1500);const interrupted=await Promise.all(people.map(scene));assert.ok(interrupted.every(s=>!['lobby','complete'].includes(s)),'Everybody is in the middle of it: '+interrupted);
  server.kill('SIGKILL');await pause(3000);server=start();const back=Date.now();

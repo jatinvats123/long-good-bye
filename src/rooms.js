@@ -12,7 +12,7 @@ const SLOW=12000;
 const put=(el,html)=>{if(el&&el.html!==html){el.html=html;el.innerHTML=html;return true;}};
 
 export class Room{
- constructor({camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow}){Object.assign(this,{camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';this.asked=new Promise(r=>this.answered=r);
+ constructor({camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow,opening}){Object.assign(this,{camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveHow,opening});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';this.asked=new Promise(r=>this.answered=r);
   // A tab nobody looks at gives up its place in the next goodbye, and takes it back at once.
   document.addEventListener('visibilitychange',()=>{if(this.active)this.pulse(document.hidden?'away':'');});
  }
@@ -96,23 +96,25 @@ export class Room{
  merge(members={}){for(const[id,member]of Object.entries(members)){if(member)this.state.members[id]=member;else if(id!==this.session.person)delete this.state.members[id];}}
  reject(){this.waiting=true;this.rejected=true;clearInterval(this.heartbeat);this.live?.stop();sessionStorage.removeItem('goodbye-room');this.render();}
  async action(action,data={},again=true){
-  if(!this.session||this.waiting)return;
+  if(!this.session||this.waiting)return false;
   try{if(action==='wave'){this.sound.start().then(()=>this.soundUI?.()).catch(()=>{});this.camera.capture();this.theatre.wave();data.wave=this.camera.portrait.wave;}
    await this.api('/'+this.session.room+'/action',{action,requestId:crypto.randomUUID(),...(this.state?.round?{roundId:this.state.round.id}:{}),...data});if(action==='wave')this.waveSent=this.state.round.id;
   }catch(e){
-   if(e.status!==410){this.error(e.message);return;}
-   await this.move(this.playing());if(again){await this.seated();await this.action(action,data,false);}
+   if(e.status!==410){this.error(e.message);return false;}
+   await this.move(this.playing());if(!again)return false;await this.seated();return this.action(action,data,false);
   }
  }
  async leave(){
   Buzzer.set({id:'room-leave',lines:['Trying','to leave'],locked:true});this.leaving=true;
   try{
    await this.sound.start();this.soundUI?.();
-   if(await this.camera.getReady(()=>this.sound.play('bell')))await this.showFace();
+   const face=await this.camera.getReady(()=>{this.sound.play('bell');this.opening.dim();})&&this.showFace();
    this.theatre.apply();
    // Somebody else may have pressed Leave while you were getting ready.
-   if(['lobby','complete'].includes(this.state?.phase))await this.action('leave');
-  }finally{this.leaving=false;this.render();}
+   const waiting=()=>['lobby','complete'].includes(this.state?.phase);
+   if(waiting())await this.opening.play({attr:'data-copy',begin:async()=>{await face;return!waiting()||this.action('leave');},begun:()=>Boolean(this.state)&&this.looking(this.state)!=='lobby'});
+   await face;
+  }finally{this.leaving=false;this.theatre.awake=null;this.lastRender=this.keysHtml='';this.render();}
  }
  async changeFace(){await this.camera.portrait.edit();this.theatre.apply();await this.showFace();}
  showFace(){return this.action('portrait',{portrait:this.camera.portrait.value});}
@@ -125,7 +127,7 @@ export class Room{
   if(s.round&&!late&&!['lobby','complete'].includes(s.phase)&&this.sawRound!==s.round.id){this.sawRound=s.round.id;sessionStorage.setItem('goodbye-round',s.round.id);}
   const fresh=late||this.missed(s),phase=fresh?'lobby':s.phase;
   // The wave does not wait for people who are still choosing a face.
-  if(!fresh&&phase!=='host'&&phase!=='lobby')this.camera.hurry();
+  if(!fresh&&phase!=='host'&&phase!=='lobby'){this.camera.hurry();this.opening.skip();}
   this.onState(s);this.camera.setPhase(phase);this.sound.sync({tileStates:fresh?{}:s.copies,phase:fresh?'lobby':this.looking(s),early:true,createdAt:!fresh&&s.startedAt||Date.now()});
   if(phase==='complete'&&this.lastPhase!=='complete'){
    this.savedMoments=Object.fromEntries(['idle','awkward','away','wave'].map(name=>[name,this.camera.moments[name]?.[0]?.canvas]));
@@ -144,7 +146,7 @@ export class Room{
  bind(){
   const on=(id,call)=>{const b=$('#'+id);if(b)b.onclick=()=>Promise.resolve(call(b)).catch(e=>this.error(e.message));};
   on('room-camera',async b=>{b.disabled=true;if(this.camera.active)this.camera.stop();else if(!await this.camera.start())this.error(this.camera.excuse,false);this.refresh();});
-  on('record-bye',()=>this.record());on('room-minutes',()=>this.downloadMinutes());on('room-photo',()=>this.photo());on('room-draw',()=>this.changeFace());on('private-room',()=>this.privateMeeting());
+  on('record-bye',()=>this.record());on('room-minutes',()=>this.downloadMinutes());on('room-photo',()=>this.photo());on('room-draw',()=>this.changeFace());on('again-link',()=>this.again());on('private-room',()=>this.privateMeeting());
   on('room-link',async b=>{
    // From here on this is your room as well: the friend and you keep the same link.
    this.own=this.state.code;history.replaceState(null,'','/room/'+this.own);await navigator.clipboard.writeText(location.href);b.textContent='Link copied';setTimeout(()=>{b.textContent='Copy join link';},2500);});
@@ -159,6 +161,7 @@ export class Room{
  looking(s){return this.late(s)||this.missed(s)?'lobby':s.phase==='wave'&&(this.waveSent===s.round?.id||s.round?.timeouts.includes(this.session.person))?'goodbyes':s.phase;}
  refresh(){this.theatre.apply();this.keysHtml='';this.render();}
  render(){
+  if(this.opening.on)return;
   const stage=$('#stage'),panel=$('#panel'),controls=$('#controls'),s=this.state,controlsTo=html=>{if(this.keysHtml!==html){this.keysHtml=html;controls.innerHTML=html;this.bind();}};
   if(this.waiting){
    this.scene('lobby');$('#human-counter').textContent='';
@@ -198,7 +201,7 @@ export class Room{
   else if(phase==='countdown')controlsTo('<p class="countdown-note">Everyone leaves in <strong id="exit-seconds">6</strong></p><p class="fine">Keyboard: <kbd>H</kbd> to raise your hand</p>');
   else if(phase==='host')controlsTo(this.lateKey());
   else if(phase==='wave')controlsTo(this.lateKey()+'<p class="fine">Keyboard: <kbd>W</kbd> or <kbd>Space</kbd></p>');
-  else if(phase==='complete')controlsTo('<div class="key-pair"><button id="room-photo" class="key" aria-label="Download your photo strip">'+icon('film')+'<span>Photo strip</span></button><button id="room-minutes" class="key" aria-label="Download the room minutes" '+(s.notes?'':'disabled')+'>'+icon('minutes')+'<span>Minutes</span></button></div><p class="key-links"><a href="/?private=1">Private meeting</a></p>'+madeFor());
+  else if(phase==='complete')controlsTo('<div class="key-pair"><button id="room-photo" class="key" aria-label="Download your photo strip">'+icon('film')+'<span>Photo strip</span></button><button id="room-minutes" class="key" aria-label="Download the room minutes" '+(s.notes?'':'disabled')+'>'+icon('minutes')+'<span>Minutes</span></button></div><p class="key-links"><button id="again-link">Play again</button><a href="/?private=1">Private meeting</a></p>'+madeFor());
   else controlsTo('');
   if(!this.leaving)Buzzer.set(late?{id:'room-leave',lines:['You are','next'],locked:true}:phase==='lobby'?{id:'room-leave',lines:['Leave','meeting'],call:true,press:()=>this.leave().catch(e=>this.error(e.message))}:
    phase==='wave'?{id:'room-wave',lines:['Wave','goodbye'],call:true,press:()=>this.action('wave').then(()=>this.render())}:
@@ -221,7 +224,7 @@ export class Room{
  animate(){
   if(!this.active||!this.state)return;const s=this.state,now=performance.now();
   if(!this.theatre.show){
-   document.querySelectorAll('[data-copy] canvas').forEach((c,i)=>{const id=c.closest('[data-copy]').dataset.copy;this.camera.draw(c,i,id==='you',s.copies[id],id);});
+   document.querySelectorAll('[data-copy] canvas').forEach((c,i)=>{const id=c.closest('[data-copy]').dataset.copy;this.camera.draw(c,i,id==='you',(this.opening.tiles||s.copies)[id],id);});
    document.querySelectorAll('[data-tile] canvas').forEach((c,i)=>{const id=c.closest('[data-tile]').dataset.tile;this.camera.draw(c,i,id==='you',s.copies[id],id);});
    document.querySelectorAll('.flat-you canvas').forEach(c=>{const floor=this.theatre.floor;if(floor)drawPortrait(c.getContext('2d'),floor,c.width,c.height);else this.camera.draw(c,0,true);});
    document.querySelectorAll('[data-sam]').forEach(c=>this.sam.draw(c,s.samFrame||0));

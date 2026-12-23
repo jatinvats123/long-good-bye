@@ -74,7 +74,7 @@ export class Booth{
   add(g,geo('plate',()=>{const s=roundedBox(BOX.iw-.26,.56,.06,.10,.02);s.translate(0,-BOX.ih/2+.38,.46);return s;}),plain('plate',{color:'#fff1cf',roughness:.55}),{cast:false});
   this.bulbs=new Bulbs(around(rounded(BOX.iw+.42,BOX.ih+.42,.52,0,.02),.47,.40),{size:.082,mode:0,power:0});g.add(this.bulbs.group);
   this.glass=new THREE.Mesh(geo('glass',()=>new THREE.ShapeGeometry(rounded(BOX.iw,BOX.ih,.34,0,.02),8)),new THREE.MeshBasicMaterial({color:'#1a0502',transparent:true,opacity:.7,depthWrite:false}));this.glass.position.z=.30;this.glass.renderOrder=3;g.add(this.glass);
-  this.light=0;this.want=0;this.star=this.badge();g.add(this.star);
+  this.light=0;this.want=0;this.star=this.badge();g.add(this.star);this.on=1;this.off=false;this.tube=tube_();this.tube.uniforms.uSeed.value=index*7.3;g.add(this.tube.mesh);
  }
  badge(){
   const g=new THREE.Group();add(g,geo('badge',()=>{const s=new THREE.Shape();for(let i=0;i<=48;i++){const a=i/48*PI*2,r=.46+.055*Math.cos(a*12);i?s.lineTo(Math.cos(a)*r,Math.sin(a)*r):s.moveTo(Math.cos(a)*r,Math.sin(a)*r);}return new THREE.ExtrudeGeometry(s,{depth:.10,bevelEnabled:true,bevelSize:.03,bevelThickness:.03,bevelSegments:2});}),lacquer('badge','#ffc53a'));
@@ -86,7 +86,25 @@ export class Booth{
   if(!this.monitor){const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;const g=new THREE.ShapeGeometry(rounded(BOX.iw-.02,BOX.ih-.02,.33,0,.02),8);cover(g,BOX.iw,BOX.ih,1.6,.02);this.monitor=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,toneMapped:false}));this.monitor.position.z=.02;this.group.add(this.monitor);}
   if(this.monitor.material.map.image!==canvas)this.monitor.material.map.image=canvas;this.monitor.visible=true;this.monitor.material.map.needsUpdate=true;
  }
- update(dt){this.light+=(this.want-this.light)*(1-Math.exp(-9*dt));this.glass.material.opacity=.84*(1-this.light);this.glass.visible=this.light<.985;const k=this.done?1:0,s=this.star.scale.x+(k-this.star.scale.x)*(1-Math.exp(-10*dt));this.star.scale.setScalar(s);this.star.visible=s>.01;}
+ update(dt){
+  // Switched off, the picture shrinks to a line. Switched on, it opens from one.
+  this.on=clamp(this.on+(this.off?-dt/.22:dt/.55));this.tube.uniforms.uOn.value=this.on;this.tube.mesh.visible=this.on<1;
+  this.light+=(this.want-this.light)*(1-Math.exp(-9*dt));this.glass.material.opacity=.84*(1-this.light);this.glass.visible=this.light<.985;const k=this.done?1:0,s=this.star.scale.x+(k-this.star.scale.x)*(1-Math.exp(-10*dt));this.star.scale.setScalar(s);this.star.visible=s>.01;}
+}
+// A dark picture tube, and the moment it comes on: a bright line, then snow, then
+// whatever is behind it, a webcam or a 3D copy.
+function tube_(){
+ const uniforms={uOn:{value:1},uSeed:{value:0},uTime:clock},mesh=new THREE.Mesh(geo('tube',()=>{const g=new THREE.ShapeGeometry(rounded(BOX.iw,BOX.ih,.34,0,.02),8);cover(g,BOX.iw,BOX.ih,BOX.iw/BOX.ih,.02);return g;}),new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform float uOn,uSeed,uTime;varying vec2 u;
+ float noise(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+ void main(){vec2 p=abs(u*2.-1.);
+  float line=smoothstep(0.,.20,uOn),open=smoothstep(.18,.46,uOn),clear=smoothstep(.46,1.,uOn);
+  float tall=mix(.012,1.1,open*open),in_=(1.-smoothstep(line*1.1-.04,line*1.1+.01,p.x))*(1.-smoothstep(tall,tall+.05,p.y))*step(.001,uOn);
+  float snow=noise(floor(u*vec2(128.,104.))+floor(uTime*30.)*vec2(.37,1.71)+uSeed);
+  vec3 dead=vec3(.026,.012,.010)+vec3(.085,.055,.042)*smoothstep(.62,0.,distance(u,vec2(.27,.84)));
+  vec3 lit=mix(vec3(1.,.96,.84),vec3(snow)*vec3(.92,.96,1.),open);
+  gl_FragColor=vec4(mix(dead,lit,in_),1.-clear*in_);
+  #include <colorspace_fragment>
+ }`}));mesh.position.z=.31;mesh.renderOrder=4;mesh.visible=false;return{mesh,uniforms};
 }
 // UVs that crop a picture of the given aspect to fill the shape.
 export function cover(g,w,h,aspect,cy=0){const p=g.attributes.position,u=g.attributes.uv,box=w/h,sx=box<aspect?box/aspect:1,sy=box<aspect?1:aspect/box;for(let i=0;i<p.count;i++)u.setXY(i,.5+p.getX(i)/w*sx,.5+(p.getY(i)-cy)/h*sy);u.needsUpdate=true;}

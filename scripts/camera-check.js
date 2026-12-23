@@ -23,6 +23,9 @@ async function wholeShow(){
  await p.getByText('Cameras on, please',{exact:true}).waitFor();await p.screenshot({path:'test-results/camera-question.png'});
  await p.locator('#casting-camera').click();await p.getByText('There you are',{exact:true}).waitFor();await p.waitForTimeout(400);await p.screenshot({path:'test-results/camera-live.png'});
  await p.locator('.casting').waitFor({state:'detached'});assert.equal(await p.locator('#portrait-title').count(),0,'Nobody on camera has to draw');
+ // The opening: twelve televisions switch on one after another.
+ const on=()=>p.locator('.tile.joined').count();await phase(p,'reveal',5000);assert.ok(await on()<12,'They do not come on all at once');
+ await p.waitForFunction(()=>document.querySelectorAll('.tile.joined').length===12,{},{timeout:8000});await p.waitForTimeout(500);await p.screenshot({path:'test-results/camera-opening.png'});await phase(p,'host',12000);
  await p.waitForFunction(()=>document.querySelector('#camera-source').dataset.sees==='hand face',{},{timeout:30000});
  await phase(p,'wave');assert.match(await p.locator('#room-prompt').innerText(),/Wave an open hand at your camera/);
  await p.waitForTimeout(3000);assert.ok(!actions.includes('wave'),'Sitting still is not a wave');await hand(p,'wave');
@@ -57,7 +60,7 @@ async function unplugged(){
 const goHome=()=>Promise.all(browser.contexts().map(c=>c.close()));
 try{
  const half=process.argv[2],result={ok:true};
- if(half!=='failures'){await wholeShow();await goHome();Object.assign(result,{askedAfterLeave:true,waveRaiseLowerSeenByHandModel:true,offAtTheEnding:true});}
+ if(half!=='failures'){await wholeShow();await goHome();Object.assign(result,{askedAfterLeave:true,twelveTelevisionsSwitchOn:true,waveRaiseLowerSeenByHandModel:true,offAtTheEnding:true});}
  if(half!=='show'){
   await Promise.all([refused(),nothingToAsk('none'),nothingToAsk('never')]);await goHome();await Promise.all([dead(),changedMind(),unplugged()]);
   Object.assign(result,{refused:true,noCamera:true,blockedBefore:true,noPicture:true,lateYes:true,unplugged:true});

@@ -26,7 +26,8 @@ Leaving a meeting is one click. This is the longest way I could find to do it: f
 
 ## What happens
 
-1. You press **Leave**. The show wants your camera. If you say no, you get five seconds to draw your face.
+1. You press **Leave**. The show wants your camera. If you say no, you get five seconds to draw
+   your face. Then twelve televisions switch on, and all twelve are you.
 2. Sam, the host, has three quick things. Then twelve. Then forty-seven.
 3. Everybody in the room has to wave. With a camera you really wave, without one you hit the buzzer.
 4. Eleven copies of you say goodbye. One is on hotel Wi-Fi, one is eating lunch, one is frozen, one is still on mute.

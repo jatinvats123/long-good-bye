@@ -40,6 +40,7 @@ The public game is [server/rooms-workflow.js](../server/rooms-workflow.js).
 ## Your camera
 
 - Right after Leave the game asks for your camera ([src/casting.js](../src/casting.js)). Saying no, having no camera, or a camera that does not answer all lead to the drawing. A device without a camera, or a browser that blocked it before, is never asked.
+- Then comes the opening ([src/opening.js](../src/opening.js)): twelve televisions switch on one after another, in under four seconds. It is only a picture. The event that starts the goodbye is sent while the last ones warm up, so the opening also covers the second a workflow needs to begin. If the connection is slow, the televisions stay on until the goodbye has really started.
 - The hand and face models run in a Web Worker ([src/eyes-worker.js](../src/eyes-worker.js)), so looking for your wave does not hold up the picture. If a browser cannot do that, the page watches your hand itself.
 - [src/camera.js](../src/camera.js) keeps the last 20 seconds in memory: 8 small pictures a second. The face model scores half-closed eyes and an open mouth for the awkward still. Mouth, looking away, standing still and movement choose the other moments. Without a face model the choice is made from movement alone, and the game says so.
 - [shared.js](../shared.js) says how each copy is shown. Frozen holds one still. Muted stays silent. Enthusiast runs at double speed. The phone is sideways. The old laptop is four seconds late. Hotel Wi-Fi only changes its picture when an Inngest run says so. The echo waits for its debounce.

@@ -166,12 +166,17 @@ export class Camera{
   });
  }
 
+ // The least flattering moment so far, for whoever is frozen.
+ worst(){return this.frames.filter(f=>f.faceFound).sort((a,b)=>b.awkward-a.awkward)[0]?.t??performance.now();}
+
  /* ---------- on television ---------- */
 
  // The recorded picture a copy shows right now.
  replay(id,tile){
   const cfg=COPY_MEDIA[id]||{};
-  if(id==='last'&&this.active){const t=performance.now()-4000;return(this.frames.findLast(f=>f.t<=t)||this.frames[0])?.canvas;}
+  // In the opening a tile says itself which moment it shows.
+  const at=tile?.seen??(id==='last'?performance.now()-4000:0);
+  if(at&&this.active)return(this.frames.findLast(f=>f.t<=at)||this.frames[0])?.canvas;
   const clip=this.moments[cfg.moment]||(this.rerun?this.moments.wave:this.frames);if(!clip?.length)return null;
   const since=(at,rate=1)=>Math.floor(Math.max(0,Date.now()-at)*rate/EVERY);
   let frame=0;

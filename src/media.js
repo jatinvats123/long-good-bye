@@ -26,9 +26,11 @@ export class Sound{
   const s=this.ctx.createBufferSource(),f=this.ctx.createBiquadFilter(),g=this.ctx.createGain(),t=this.ctx.currentTime;s.buffer=b;f.type='bandpass';f.Q.value=.7;f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+length);g.gain.value=volume;s.connect(f);f.connect(g);g.connect(this.ctx.destination);s.start();
  }
  // Small studio sounds, made on the spot so there is nothing to download.
- play(kind='join'){
+ play(kind='join',n=0){
   if(!this.enabled||!this.ctx)return;
   if(kind==='press'){this.tone(190,0,.12,.16,'triangle',70);this.hiss(.05,.10,1800,700);}
+  // A television comes on. Every one is a step higher than the one before.
+  else if(kind==='switch'){const note=294*2**([0,2,4,7,9,12,14,16,19,21,24,26][n]/12);this.hiss(.10,.07,3200,1100);this.tone(note,.02,.26,.05,'triangle');this.tone(note*2,.02,.12,.015);}
   else if(kind==='curtain')this.hiss(1.1,.10,500,1500);
   else if(kind==='bell'){this.tone(1568,0,.7,.035);this.tone(3136,0,.35,.012);}
   else if(kind==='tick')this.tone(1100,0,.05,.05,'square',900);

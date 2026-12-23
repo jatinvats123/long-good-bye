@@ -6,6 +6,7 @@ import { Live } from './live.js';
 import { Room } from './rooms.js';
 import { Sam } from './sam.js';
 import { Theatre } from './theatre.js';
+import { Opening } from './opening.js';
 import { Buzzer } from './buzzer.js';
 import { drawPortrait } from './portrait.js';
 import { icon } from './icons.js';
@@ -19,13 +20,14 @@ const camera=new Camera($('#camera-source'),action=>sendAction(action),message=>
 const theatre=new Theatre({camera,sam});
 // Mouths follow the recorded voices, unless the copies are using your own bye.
 theatre.voice=id=>sound.bye?undefined:sound.lines.mouth(id);
+const opening=new Opening({theatre,camera,sound,scene:setScene,say:setCaption});
 const extras=new Features({getState:()=>state,getSession:()=>session,action:sendAction,start:startMeeting,api,camera,sound,error:setError});
 // Bulbs, explaining card and the twelve-feature ending, for both kinds of game.
 const lights=new Lights({onRecap:()=>{
  if(room.active)room.render();else setScene(phase,live(state));
  stage.innerHTML=lights.wall();const head=$('#ending-head');if(head)head.outerHTML=lights.head('');panel.scrollTop=0;
 }});
-const room=new Room({camera,sound,sam,theatre,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,waveHow:()=>waveHow(),privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
+const room=new Room({camera,sound,sam,theatre,opening,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,waveHow:()=>waveHow(),privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
  phase=room.looking(s);lights.watch({game:s.round?.id||s.code,trace:s.round?s.trace:[],since:s.startedAt||0,state:s,room:true});state={...s,id:s.code,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
 }});
 
@@ -144,8 +146,8 @@ function renderComplete(){
  '<div class="prize"><h3>You’ve won a weekly recurring meeting!</h3><p>Mondays at 9 AM. It only reaches your calendar if you import it.</p><button id="download-calendar" class="key">'+icon('calendar')+'<span>Download the recurring event</span></button></div>'+
  '<canvas id="strip" class="photo-strip" width="1000" height="190" aria-label="Your four souvenir photos"></canvas>'+
  '<p id="notes-status" class="fine">The notetaker is finishing.</p><div id="phone-cameo" class="phone-cameo" aria-live="polite"></div><p id="scorer-status" class="fine"></p>';
- controls.innerHTML='<div class="key-pair"><button class="key" id="download-photo" aria-label="Download photo strip">'+icon('film')+'<span>Photo strip</span></button><button class="key" id="download-receipt" aria-label="Keep the meeting minutes" disabled>'+icon('minutes')+'<span>Minutes</span></button></div>'+madeFor();
- $('#download-receipt').onclick=()=>extras.download('minutes');$('#download-photo').onclick=()=>extras.download('photo');$('#download-calendar').onclick=()=>extras.download('calendar');
+ controls.innerHTML='<div class="key-pair"><button class="key" id="download-photo" aria-label="Download photo strip">'+icon('film')+'<span>Photo strip</span></button><button class="key" id="download-receipt" aria-label="Keep the meeting minutes" disabled>'+icon('minutes')+'<span>Minutes</span></button></div><p class="key-links is-extra"><button id="again-link">Play again</button><a href="/">Public meeting</a></p>'+madeFor();
+ $('#again-link').onclick=restart;$('#download-receipt').onclick=()=>extras.download('minutes');$('#download-photo').onclick=()=>extras.download('photo');$('#download-calendar').onclick=()=>extras.download('calendar');
  Buzzer.set({id:'again-button',lines:['One more','quick sync?'],label:'One more quick sync?',press:restart});
  setCaption('This meeting could have been an event.');extras.strip($('#strip'));updateCameraUI();$('#participant-count').textContent='0 people';
 }
@@ -195,12 +197,12 @@ async function startMeeting(options={}){
  Buzzer.set({id:'leave-button',lines:['Trying','to leave'],locked:true});
  try{
   await sound.start();soundUI();
-  await camera.getReady(()=>sound.play('bell'));theatre.apply();
-  session=await api('/api/meetings',{autoplay:options.autoplay===true,fast:options.fast===true});sessionStorage.setItem('long-goodbye-session',JSON.stringify(session));
+  await camera.getReady(()=>{sound.play('bell');opening.dim();});theatre.apply();
+  await opening.play({attr:'data-id',begun:()=>true,begin:async()=>{session=await api('/api/meetings',{autoplay:options.autoplay===true,fast:options.fast===true});sessionStorage.setItem('long-goodbye-session',JSON.stringify(session));}});
   phase='boot';setScene('boot',{samFrame:0});renderHost();setCaption('Asking the host if you can leave.');sound.play('curtain');
   connectPrivate();
  }catch(e){setError(e.message);phase='lobby';renderLobby();}
- finally{busy=false;}
+ finally{busy=false;theatre.awake=null;}
 }
 function connectPrivate(){
  privateLive?.stop();privateLive=new Live({token:()=>api('/api/meetings/'+session.id+'/subscription',{}),snapshot:async()=>applyState(await api('/api/meetings/'+session.id)),message:m=>applyState(m.data),status:connection,moving:()=>Boolean(state)&&(!TERMINAL.includes(state.phase)||state.phase==='complete'&&!state.endingReady)});privateLive.start();
@@ -267,7 +269,7 @@ function animate(){
  if(room.active)room.animate();
  // Flat pictures are only drawn when there is no 3D stage to show them.
  else if(!theatre.show){
-  stage.querySelectorAll('.media-frame canvas').forEach((c,i)=>{const at=c.closest('[data-id],[data-tile]')?.dataset,id=at?.id||at?.tile||'you';camera.draw(c,i,id==='you',state?.tileStates?.[id],id);});
+  stage.querySelectorAll('.media-frame canvas').forEach((c,i)=>{const at=c.closest('[data-id],[data-tile]')?.dataset,id=at?.id||at?.tile||'you';camera.draw(c,i,id==='you',(opening.tiles||state?.tileStates)?.[id],id);});
   stage.querySelectorAll('[data-sam]').forEach(c=>sam.draw(c,state?.samFrame||0));
  }
  if(phase==='countdown'&&$('#exit-seconds')){const left=Math.max(1,Math.ceil(((state.exitDeadline||Date.now()+3000)-Date.now())/1000)),el=$('#exit-seconds');if(el.textContent!==String(left)){el.textContent=left;sound.play('tick');}}

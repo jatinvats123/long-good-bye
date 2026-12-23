@@ -4,13 +4,13 @@ import { show } from './avatar.js';
 // Joins the meeting to the 3D stage. It reads the state Inngest published and
 // tells the stage who is where and what they are doing. It never decides
 // anything itself, and the page keeps working as plain HTML without it.
-const SCENE={lobby:'lobby',boot:'host',host:'host',wave:'wave',goodbyes:'wall','mic-hunt':'hunt',wrap:'wall',countdown:'countdown',spotlight:'spotlight',leaving:'leaving',complete:'complete',alone:'alone',expired:'expired'};
+const SCENE={lobby:'lobby',reveal:'reveal',boot:'host',host:'host',wave:'wave',goodbyes:'wall','mic-hunt':'hunt',wrap:'wall',countdown:'countdown',spotlight:'spotlight',leaving:'leaving',complete:'complete',alone:'alone',expired:'expired'};
 const ORDER=['you',...PARTICIPANTS.map(p=>p.id)];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const mirror=document.createElement('canvas');mirror.width=640;mirror.height=400;
 
 export class Theatre{
- constructor({camera,sam}){Object.assign(this,{camera,sam});this.canvas=document.querySelector('#show');this.view=document.querySelector('#view');this.stage=document.querySelector('#stage');this.screens={};this.pointer={x:-1e4,y:-1e4};this.touch=matchMedia('(hover: none)').matches;this.phase='lobby';this.last=performance.now();}
+ constructor({camera,sam}){Object.assign(this,{camera,sam});this.canvas=document.querySelector('#show');this.view=document.querySelector('#view');this.stage=document.querySelector('#stage');this.screens={};this.pointer={x:-1e4,y:-1e4};this.touch=matchMedia('(hover: none)').matches;this.phase='lobby';this.awake=null;this.last=performance.now();}
  // Building the set keeps the page busy for a moment, so the visitor's seat goes
  // `first`, and everything that can wait comes `after`.
  async open(first,after){
@@ -36,6 +36,7 @@ export class Theatre{
  flat(){this.show=null;document.body.classList.remove('has-3d');document.body.classList.add('no-3d','is-ready');}
  // {phase, tiles, replies, crashed, deadline, samFrame, people, floor, recap, dark}
  // recap: the ending shows all twelve features. dark: boxes whose feature never ran.
+ // awake: the televisions that are on, during the opening. Otherwise all are.
  // people: real visitors by box, public lobby only. floor: whoever holds it.
  update(next){Object.assign(this,next);this.apply();}
  local(){return this.camera.onAir||Boolean(this.camera.portrait.value?.strokes?.length);}
@@ -69,14 +70,14 @@ export class Theatre{
   if(this.floor?.strokes?.length&&this.guest)paintPerson?.(this.guest,this.floor);
   // Local video and drawings: refresh a few boxes per frame, never all twelve.
   const seated=this.people&&this.phase==='lobby';
-  if(seated){if(this.turn%30===0)this.people.slice(0,12).forEach(p=>p?.portrait?.strokes?.length&&paintPerson?.(this.screen(p.id),p.portrait));}
-  if(this.local())for(let k=0;k<3;k++){const i=(this.turn*3+k)%12,id=ORDER[i];if(seated&&this.people[i])continue;this.camera.draw(this.screen(id),Math.max(0,i-1),id==='you',t[id],id);if(this.recap)this.lift(this.screen(id));}
+  if(seated){if(this.turn%30===0)for(const p of this.people.slice(0,12))if(p?.portrait?.strokes?.length){const c=this.screen(p.id);paintPerson?.(c,p.portrait);c.fresh=true;}}
+  if(this.local())for(let k=0;k<3;k++){const i=(this.turn*3+k)%12,id=ORDER[i];if(seated&&this.people[i])continue;const c=this.screen(id);this.camera.draw(c,Math.max(0,i-1),id==='you',t[id],id);if(this.recap)this.lift(c);c.fresh=true;}
   this.turn=(this.turn||0)+1;
   if(this.deadline){s.count=Math.max(0,(this.deadline-Date.now())/1000);this.total=Math.max(this.total||0,s.count);s.left=s.count/this.total;}else this.total=0;
-  const hunt=this.phase==='mic-hunt';
-  if(seated)ORDER.forEach((id,i)=>{const p=this.people[i];s.pose(p?p.id:id,{present:Boolean(p),action:'waiting'});});
+  const hunt=this.phase==='mic-hunt',off=id=>Boolean(this.awake)&&!this.awake.has(id);
+  if(seated)ORDER.forEach((id,i)=>{const p=this.people[i];s.pose(p?p.id:id,{present:Boolean(p),action:'waiting',off:!p&&off(id)});});
   else ORDER.forEach((id,i)=>{
-   const tile=t[id]||{},state={...tile,done:id!=='you'&&(tile.action==='leave'||Boolean(this.replies?.includes(id))),crashed:Boolean(this.crashed?.[id]),dark:Boolean(this.dark?.has(id)),voice:this.voice?.(id)};
+   const tile=t[id]||{},state={...tile,done:id!=='you'&&(tile.action==='leave'||Boolean(this.replies?.includes(id))),crashed:Boolean(this.crashed?.[id]),dark:Boolean(this.dark?.has(id)),off:off(id),voice:this.voice?.(id)};
    if(hunt){const r=s.rect(i);if(r)state.near=this.near(r);state.focus=Boolean(document.activeElement?.closest?.('.tile')?.dataset.box===String(i));}
    s.pose(id,state);
   });
@@ -84,7 +85,7 @@ export class Theatre{
  }
  // The ending has tall name plates. Move the faces up, so nobody loses a mouth.
  lift(c){c.getContext('2d').drawImage(c,c.width/12,c.height/6,c.width*5/6,c.height*5/6,0,0,c.width,c.height);}
- mirrorNeeded(){return this.local()&&!this.floor;}
+ mirrorNeeded(){return this.local()&&!this.floor&&this.show.centre.visible;}
  // Pin each HTML name plate onto its 3D box, corner by corner.
  place(){
   // A television that leans in may cover a neighbour's name. Then the name steps back.

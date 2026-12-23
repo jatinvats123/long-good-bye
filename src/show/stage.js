@@ -14,6 +14,8 @@ export const SHOTS={
  host:{...base,curtain:0,at:[-3.3,5.9,10],tallAt:[-3.7,6.2,10],size:[18.6,12.4],tall:[15.4,12.2],sam:1,you:0,sun:.6,key:1.95,env:.45,spot:.34,house:.0},
  wave:{...base,at:[0,6.9,1],size:[21.5,12.8],tall:[20.6,11.4],sun:.92,spot:.10,house:.3},
  wall:{...base,at:[0,7.5,0],tallAt:[0,9.7,0],size:[20.7,13.0],tall:[15.5,17.2],layout:'wall',pelmet:0,you:0,sun:.34,key:2.4,env:.62,house:.12,floor:.42},
+ // The opening: the wall fills the window, and the studio wakes up with it.
+ reveal:{...base,at:[0,7.5,0],tallAt:[0,9.7,0],size:[20.3,12.5],tall:[15.2,16.7],layout:'wall',pelmet:0,you:0,sun:.03,rise:.72,key:2.4,env:.62,house:.35,floor:.42},
  hunt:{...base,at:[0,7.5,0],tallAt:[0,9.7,0],size:[20.7,13.0],tall:[15.5,17.2],layout:'wall',pelmet:0,you:0,sun:.04,key:2.1,env:.45,house:0,floor:.18},
  countdown:{...base,at:[0,8.15,0],tallAt:[0,7.7,0],size:[31.6,14.6],tall:[11.6,16.6],pelmet:0,sun:.85,ring:1,house:1},
  spotlight:{...base,back:1,pelmet:1,at:[0,6.3,2],size:[16.5,12.2],tall:[10.4,12.4],sun:.1,key:.28,env:.14,spot:1.05,house:0,audience:1,boxes:0},
@@ -146,7 +148,8 @@ export class Show{
  frame(dt){
   dt=Math.min(.06,dt);this.time+=dt;this.since=(this.since||0)+dt;clock.value=this.reduced?0:this.time;this.sun.uniforms.uSpin.value=this.reduced?0:1;this.resize();
   const s=this.scene_(this.name),p=this.p,rate=this.cut?1e6:3.1,wait=this.reduced?0:1;
-  for(const k of NUMERIC){let speed=rate;if(k==='curtain'||k==='back')speed=this.cut?1e6:2.6;p[k]=damp(p[k],s[k],speed,dt);if(Math.abs(p[k]-s[k])<.002)p[k]=s[k];}
+  const awake=s.rise?this.booths.reduce((n,b)=>n+b.on,0)/12:0;
+  for(const k of NUMERIC){const to=k==='sun'?mix(s.sun,s.rise||s.sun,awake):s[k];let speed=rate;if(k==='curtain'||k==='back')speed=this.cut?1e6:2.6;p[k]=damp(p[k],to,speed,dt);if(Math.abs(p[k]-to)<.002)p[k]=to;}
   this.move(s,dt);
   const covered=p.curtain<.056;
   this.key.intensity=p.key;this.rim.intensity=p.key*.45;this.scene.environmentIntensity=p.env;this.spot.intensity=p.spot*3.6;this.ground.dim(p.floor);this.sun.uniforms.uDim.value=p.sun;
@@ -202,26 +205,30 @@ export class Show{
   const at=this.layout(),wall=s.layout==='wall',show=!covered&&this.p.boxes>.02;
   this.booths.forEach((b,i)=>{
    const g=b.group,to=at(i),heard=!wall&&Boolean(this.states[b.id]?.voice);b.home=to.z;if(heard)this.lean(to);
+   // On a phone they have to pass each other on the way to the wall.
+   if(this.name==='reveal'&&this.tall&&this.since<.55)to.z+=(i%4*3+Math.floor(i/4))*.6;
    const fast=this.cut||this.reduced?1e6:heard?7:3.4;g.visible=show;g.position.set(damp(g.position.x,to.x,fast,dt),damp(g.position.y,to.y,fast,dt),damp(g.position.z,to.z,fast,dt));g.rotation.y=damp(g.rotation.y,to.turn,fast,dt);if(!show)return;
-   const st=this.states[b.id]||{},a=st.action||'waiting',visitor=i===0&&!wall&&!b.slot?.person,empty=visitor||!b.slot||this.name==='alone'||this.name==='expired';b.content.visible=!empty;if(i===0){const on=visitor&&!['alone','expired'].includes(this.name);this.samGuest.group.visible=on;if(on){const party=['countdown','complete'].includes(this.name);this.samGuest.set({mouth:party?'laugh':'speak',raise:[0,party?1:0],wave:.5,brow:.2,look:[.4,-.05]});this.samGuest.pose(this.time,this.reduced?.2:dt);}}if(b.monitor)b.monitor.visible=!empty&&Boolean(b.slot?.canvas);if(b.pixelScreen)b.pixelScreen.visible=!empty&&b.pixels;
+   const st=this.states[b.id]||{},a=st.action||'waiting',visitor=i===0&&!wall&&!b.slot?.person,empty=visitor||!b.slot||this.name==='alone'||this.name==='expired';b.content.visible=!empty&&b.on>.5;if(i===0){const on=visitor&&!['alone','expired'].includes(this.name);this.samGuest.group.visible=on;if(on){const party=['countdown','complete'].includes(this.name);this.samGuest.set({mouth:party?'laugh':'speak',raise:[0,party?1:0],wave:.5,brow:.2,look:[.4,-.05]});this.samGuest.pose(this.time,this.reduced?.2:dt);}}if(b.monitor)b.monitor.visible=!empty&&Boolean(b.slot?.canvas);if(b.pixelScreen)b.pixelScreen.visible=!empty&&b.pixels;
    let light=.10,mode=0,power=0;
    if(this.name==='lobby'){light=st.present?1:.86;power=st.present?1:.75;mode=2;}
    else if(this.name==='wave'){light=.8;power=.55;mode=2;}
    else if(this.name==='countdown'||this.name==='complete'){light=1;power=1;mode=1;}
    else if(this.name==='hunt'){light=Math.max(.16,st.near??.16);power=(st.near??0)>.75?.9:.05;mode=(st.near??0)>.75?2:0;if(st.focus){light=1;power=1;}}
+   else if(this.name==='reveal'){light=1;power=st.off?0:1;mode=2;}
    else if(this.name==='recap'){light=st.dark?.2:1;power=st.dark?0:1;mode=2;}
    else if(wall){light={waiting:.40,unmute:.78,wave:1,queued:.72,bye:1,leave:.56}[a]??.4;if(b.id==='you')light=.92;power={bye:1,wave:.35,unmute:.15,leave:.28,queued:.12}[a]??0;if(b.id==='you')power=.35;mode=a==='bye'?1:0;if(a==='bye'&&st.voice===null){light=.8;power=.3;mode=0;}if(st.crashed){light=.3+.6*(Math.sin(this.time*31)>.2?1:0);power=light>.5?1:0;}}
    // Whoever is heard gets the bright television.
    if(st.voice){light=1;power=1;mode=1;}
    if(empty&&!visitor)light=this.name==='expired'?.25:.14;if(visitor&&this.name==='lobby'){light=1;power=1;}
-   b.want=light;b.done=Boolean(st.done)&&wall&&this.name!=='recap';b.bulbs.set({mode,power:damp(b.bulbs.uniforms.uPower.value,power,9,dt)});b.update(dt);
+   b.off=Boolean(st.off);if(b.off&&this.reduced)b.on=0;b.want=light;b.done=Boolean(st.done)&&wall&&this.name!=='recap';b.bulbs.set({mode,power:damp(b.bulbs.uniforms.uPower.value,power,9,dt)});b.update(dt);
    if(!empty&&b.slot)this.act(b,st,a,dt);
   });
  }
  act(b,st,a,dt){
-  if(b.slot.canvas){b.screen(b.slot.canvas);}
+  // Only pictures that have changed go to the graphics chip.
+  if(b.slot.canvas?.fresh){b.screen(b.slot.canvas);b.slot.canvas.fresh=false;}
   if(b.wifi)b.wifi.arcs.forEach((x,i)=>x.material.emissiveIntensity=(Math.floor(this.time*1.6)%4)>i?.9:.02);
-  const c=b.actor;if(!c)return;const role=b.slot.role,party=this.name==='countdown'||this.name==='complete',greet=this.name==='lobby'&&st.present||this.name==='recap'&&!st.dark;
+  const c=b.actor;if(!c)return;const role=b.slot.role,party=this.name==='countdown'||this.name==='complete',greet=this.name==='lobby'&&st.present||this.name==='recap'&&!st.dark||this.name==='reveal'&&!st.off;
   const n={mouth:'rest',raise:[0,0],wave:.35,look:[0,0],tilt:0,brow:0,lid:0,frozen:false,blink:0,nod:0};
   if(a==='unmute'){n.look=[.45,-.55];n.brow=-.5;}
   if(a==='wave'){n.raise=[0,1];n.mouth='laugh';}
@@ -230,7 +237,7 @@ export class Show{
   if(a==='leave'){n.look=[0,-.05];}
   if(greet&&(st.waving??Math.sin(this.time*.55+b.index*2)>.55)){n.raise=[0,1];n.mouth='laugh';}
   if(party){n.mouth='laugh';n.raise=[b.index%3===0?1:0,1];n.wave=.7;}
-  if(role==='enthusiast'){if(['wave','bye'].includes(a)||party){n.raise=[1,1];n.wave=1.4;n.mouth=a==='bye'?'speak':'laugh';}else n.brow=.8;c.group.position.y=.18+(this.reduced?0:Math.abs(Math.sin(this.time*(a==='bye'?7:3)))*.07);}
+  if(role==='enthusiast'){if(['wave','bye'].includes(a)||party||this.name==='reveal'){n.raise=[1,1];n.wave=1.4;n.mouth=a==='bye'?'speak':'laugh';}else n.brow=.8;c.group.position.y=.18+(this.reduced?0:Math.abs(Math.sin(this.time*(a==='bye'?7:3)))*.07);}
   if(role==='overachiever'){n.raise=[0,1];n.wave=a==='bye'?.4:.05;n.brow=.7;}
   if(role==='boss'){n.brow=-.6;if(n.mouth==='rest')n.mouth='flat';if(a==='wave'||party)n.mouth='rest';n.wave=.1;}
   if(role==='polite'){n.tilt=.12;n.brow=.5;}

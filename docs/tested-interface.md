@@ -14,6 +14,9 @@ advances a meeting by itself.
   `public/vendor/show.js`; run it again after any change in `src/show/`.
 - `src/theatre.js` turns meeting state into poses, light and camera moves.
   `src/wall.js` puts the real HTML names, run links and mute buttons on the boxes.
+- `src/opening.js` is the first scene after Leave: twelve dark televisions that
+  switch on one after another. The dark picture tube is one small shader in
+  `src/show/props.js`, so it looks the same for webcams, drawings and 3D copies.
 - `src/buzzer.js` is an ordinary HTML button with an ordinary label. Its picture
   is a 3D render at four press depths.
 - `src/avatar.js` renders the same characters as still portraits for the face
@@ -80,3 +83,22 @@ with a real one:
   of the controls covers another one.
 
 Still needs a person: a real webcam, Safari, Firefox and an iPhone.
+
+## The opening, 23 December 2026
+
+After the question for your camera twelve televisions switch on, all of them you
+(`src/opening.js`). Checked on this laptop with Edge and a painted camera:
+
+- It lasts 3.7 to 3.9 seconds and ends when the goodbye has begun. Two people who
+  press Leave together see every scene change within 0.04 s of each other.
+- `camera-check.js` counts the televisions: not all at once, and then all twelve.
+- A leave request that takes 6 s: the televisions stay on and the line changes. A
+  request that fails: back to the lobby, with the button ready again. A camera that
+  dies half way: the avatar takes over on every television.
+- Laptops from 1280x720 to 1920x1080, tablet, phones from 360x640, a drawing, a
+  cartoon, no 3D, and reduced motion (everything is on at once, 1.9 s).
+- Only pictures that changed go to the graphics chip now, 3 instead of 12 in every
+  frame. With a camera the opening went from 21 to 35-45 pictures a second, and the
+  wall of goodbyes from about 40 to 60.
+- The final screen has a plain "Play again" link next to the red button. If the
+  connection drops just as the game ends, "Reconnecting" no longer stays there.
