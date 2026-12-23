@@ -13,7 +13,7 @@ It takes less than a minute. A camera is best, a cartoon of you is fine too.
   </picture>
 </a>
 
-<sub>That's me, trying to leave on the live site. [Watch the full film with sound](docs/full-film.mp4) (48 seconds), because the voices are me too.</sub>
+<sub>That's me, trying to leave on the live site. [Watch the full film with sound](#the-full-film-with-sound), because the voices are me too.</sub>
 
 Leaving a meeting is one click. This is the longest way I could find to do it: for one person it takes 31 Inngest runs and about 100 steps.
 
@@ -27,6 +27,10 @@ Leaving a meeting is one click. This is the longest way I could find to do it: f
 6. You're out. This meeting could have been an event.
 
 People who open the link at the same time land in the same room, and they have to get out together.
+
+## The full film, with sound
+
+https://github.com/user-attachments/assets/dd734f88-b68d-4816-a9ee-6bafb6e79347
 
 ## The twelve features
 
