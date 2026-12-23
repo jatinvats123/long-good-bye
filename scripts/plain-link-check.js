@@ -16,7 +16,7 @@ async function leave(p){await p.locator('#room-leave:not(:disabled)').click();aw
 try{
  const[ann,bob]=await Promise.all([visitor(),visitor()]);
  assert.equal(await room(ann),await room(bob),'Two people on the plain link wait in the same lobby');
- await ann.getByText('1 other person is stuck in here with you.').waitFor({timeout:10000});
+ await ann.getByText(/^You are in here with .+\. You can only leave together\.$/).first().waitFor({timeout:10000});
  // Bob looks at another tab. Ann must not have to wait for his wave.
  await look(bob,true);await ann.getByText('You are the first one here.').waitFor({timeout:5000});await leave(ann);await phase(ann,'wave');mark('annWave');
  assert.equal(await ann.locator('.human').count(),0,'Nobody else is in this goodbye, so there is nobody to show');
@@ -37,7 +37,7 @@ try{
  // One more quick sync: back to a lobby, together with whoever is waiting there.
  await ann.locator('#room-again').click();await ann.locator('#room-leave:not(:disabled)').waitFor({timeout:20000});mark('annAgain');
  assert.equal(await scene(ann),'lobby');assert.equal(await room(ann),await room(cleo),'She joins the person who is already waiting');
- assert.equal(await ann.locator('#error').isVisible(),false);assert.deepEqual(errors,[]);
+ assert.equal(await ann.locator('#error:not(.notice)').isVisible(),false);assert.deepEqual(errors,[]);
  await mkdir('test-results',{recursive:true});await writeFile('test-results/plain-link.json',JSON.stringify({ok:true,seconds:at,sameLobby:true,hiddenTabNotWaitedFor:true,lateVisitorGetsALobby:true,endingUndisturbed:true,litAlone:12,errors},null,2));
  console.log('Plain link checks passed. '+JSON.stringify(at));
 }finally{

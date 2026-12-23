@@ -1,5 +1,6 @@
 import { AVATAR_DEFAULT, DRAW_COLORS, COPY_MEDIA } from '/shared.js';
 import { avatarArt } from './avatar.js';
+import { chooseFace } from './face.js';
 import { shape } from './icons.js';
 
 const HAND=new Path2D(shape('palm'));
@@ -40,32 +41,10 @@ export class Portrait{
   if(cfg.tokenOnly){this.pixel??=document.createElement('canvas');this.pixel.width=64;this.pixel.height=40;drawPortrait(this.pixel.getContext('2d'),peer?.portrait||this.value,64,40,cfg.variation,wave,(tile.frameToken||0)*125);ctx.imageSmoothingEnabled=false;ctx.drawImage(this.pixel,0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=true;}
   else drawPortrait(ctx,peer?.portrait||this.value,canvas.width,canvas.height,cfg.variation,wave,cfg.still?0:elapsed*(cfg.rate||1));
  }
- async edit(lead='You have five seconds. Nobody expects a likeness.'){
-  if(this.editing)return this.editing;
-  this.editing=new Promise(resolve=>{
-   const d=document.createElement('dialog');d.className='portrait-dialog';d.setAttribute('aria-labelledby','portrait-title');d.innerHTML='<h2 id="portrait-title">Draw your face</h2><p class="dialog-lead">'+lead+'</p><div class="canvas-frame"><canvas width="640" height="400" aria-label="Draw your face with mouse or touch"></canvas></div><div class="draw-tools"><div class="draw-colors" role="group" aria-label="Drawing colours">'+DRAW_COLORS.map((c,i)=>'<button data-color="'+i+'" style="--swatch:'+c+'" aria-label="Drawing colour '+(i+1)+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><p id="draw-time" role="status">5 seconds</p></div><div class="dialog-actions"><button id="draw-skip" class="key">Skip · make my avatar</button><button id="draw-done" class="key is-hot">That’s me</button></div>';
-   document.body.append(d);d.showModal();const c=d.querySelector('canvas'),ctx=c.getContext('2d');let strokes=[],stroke=null,color=0,remaining=5,finished=false,timer;
-   const redraw=()=>drawPortrait(ctx,{strokes,avatar:this.value.avatar},640,400);redraw();
-   const point=e=>{const r=c.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.x)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.y)/r.height))].map(n=>Math.round(n*1000)/1000);};
-   c.onpointerdown=e=>{if(strokes.length>=24)return;c.setPointerCapture(e.pointerId);stroke={color,points:[point(e)]};strokes.push(stroke);redraw();};c.onpointermove=e=>{if(stroke&&stroke.points.length<48){stroke.points.push(point(e));redraw();}};c.onpointerup=c.onpointercancel=()=>{stroke=null;};d.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{color=Number(b.dataset.color);d.querySelectorAll('[data-color]').forEach(o=>o.setAttribute('aria-pressed',String(o===b)));});
-   const done=this.doneNow=()=>{if(finished)return;finished=true;this.doneNow=null;clearInterval(timer);if(strokes.some(s=>s.points.length>1)&&!d.classList.contains('avatar-picker'))this.value={strokes};this.save();d.close();d.remove();this.editing=null;resolve(this.value);};
-   const avatar=()=>{
-    clearInterval(timer);let step=0,a={...AVATAR_DEFAULT};
-    d.classList.add('avatar-picker');
-    d.innerHTML='<h2 id="portrait-title">Three clicks to become you</h2><p id="avatar-label" class="dialog-lead" aria-live="polite">Pick a face shape</p><div class="canvas-frame"><canvas class="avatar-preview" width="640" height="400" aria-label="Your avatar preview"></canvas></div><div id="avatar-choices"></div>';
-    const choices=[['Round','Long','Soft square'],['Short','Fluffy','Long'],['Just me','Glasses','Hat']],keys=['shape','hair','accessory'];
-    const show=()=>{
-     drawPortrait(d.querySelector('.avatar-preview').getContext('2d'),{avatar:a},640,400);
-     d.querySelector('#avatar-choices').innerHTML=choices[step].map((label,i)=>'<button class="avatar-choice" data-choice="'+i+'"><canvas width="240" height="150" aria-hidden="true"></canvas><span>'+label+'</span></button>').join('');
-     d.querySelectorAll('[data-choice]').forEach(b=>{
-      drawPortrait(b.querySelector('canvas').getContext('2d'),{avatar:{...a,[keys[step]]:Number(b.dataset.choice)}},240,150);
-      b.onclick=()=>{a[keys[step]]=Number(b.dataset.choice);step++;if(step===3){this.value={avatar:a};done();}else{d.querySelector('#avatar-label').textContent=step===1?'Now some hair':'Last one. Anything on your face?';show();}};
-     });
-     d.querySelector('[data-choice]').focus({preventScroll:true});
-    };show();
-   };
-   const finish=()=>{if(strokes.some(s=>s.points.length>1))done();else avatar();};
-   timer=setInterval(()=>{remaining--;d.querySelector('#draw-time').textContent=remaining+(remaining===1?' second':' seconds');if(!remaining)finish();},1000);d.querySelector('#draw-done').onclick=finish;d.querySelector('#draw-skip').onclick=avatar;d.oncancel=e=>{e.preventDefault();avatar();};
-  });return this.editing;
+ // Draw or pick a new face. False for whoever went back and keeps the old one.
+ edit({lead='You have ten seconds. Nobody expects a likeness.',back='Cancel'}={}){
+  return this.editing??=chooseFace({lead,back,hurry:end=>this.doneNow=end}).then(face=>{
+   this.editing=this.doneNow=null;if(face){this.value=face;this.save();}return Boolean(face);
+  });
  }
 }

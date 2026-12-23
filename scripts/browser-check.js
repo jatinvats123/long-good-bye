@@ -38,7 +38,7 @@ try{
  assert.deepEqual(beforeRefresh.map(p=>p.id),['trying','still','floor']);
  await page.reload({waitUntil:'domcontentloaded'});await untilPhase('spotlight');
  assert.deepEqual(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)||'[]'),photoKey),beforeRefresh,'Refresh must preserve actual earlier frames');
- await page.getByRole('button',{name:'I have nothing to add'}).click();
+ await page.getByRole('button',{name:'Stop talking'}).click();
  await untilPhase('complete');
  await page.waitForFunction(()=>document.querySelector('#download-receipt')?.disabled===false,{},{timeout:30000});
  assert.deepEqual(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)||'[]').map(p=>p.id),photoKey),['trying','still','floor','free']);

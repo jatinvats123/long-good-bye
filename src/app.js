@@ -10,7 +10,7 @@ import { Opening } from './opening.js';
 import { Buzzer } from './buzzer.js';
 import { drawPortrait } from './portrait.js';
 import { icon } from './icons.js';
-import { esc,wall,wings,alone,madeFor,offAir,yourTurn,askAgain } from './wall.js';
+import { esc,wall,wings,alone,madeFor,offAir,yourTurn,askAgain,waveCue,changeWave } from './wall.js';
 import { Lights,featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s),stage=$('#stage'),panel=$('#panel'),controls=$('#controls');
 let state=null,session=null,phase='lobby',busy=false,lastSpeaking=null,joined=new Set(),restore=false,waveSent=false;
@@ -27,8 +27,11 @@ const lights=new Lights({onRecap:()=>{
  if(room.active)room.render();else setScene(phase,live(state));
  stage.innerHTML=lights.wall();const head=$('#ending-head');if(head)head.outerHTML=lights.head('');panel.scrollTop=0;
 }});
-const room=new Room({camera,sound,sam,theatre,opening,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,waveHow:()=>waveHow(),lowerHow:()=>lowerHow(),privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
- phase=room.looking(s);lights.watch({game:s.round?.id||s.code,trace:s.round?s.trace:[],since:s.startedAt||0,state:s,room:true});state={...s,id:s.code,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
+const ARRIVED=Date.now();
+const room=new Room({camera,sound,sam,theatre,opening,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,waveBy:()=>waveBy(),lowerHow:()=>lowerHow(),privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
+ // A room that was used before still knows its last goodbye. That one is not yours.
+ phase=room.looking(s);const own=s.round&&phase!=='lobby';lights.watch({game:own?s.round.id:s.code,trace:own?s.trace:[],since:s.startedAt||0,state:s,room:true});
+ state={...s,id:s.code,createdAt:ARRIVED,finishedAt:phase==='complete'?s.finishedAt:0,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
 }});
 
 // Scenes with something to read put the controls beside the stage; the rest
@@ -50,10 +53,11 @@ const people=n=>n+(n===1?' person':' people');
 
 function cameraKey(){return '<button id="camera-toggle" class="key" aria-pressed="'+camera.active+'">'+icon('camera')+'<span>'+(camera.active?'Camera on':'Use my camera')+'</span></button>';}
 // The camera only counts once somebody is looking through it.
-const waveHow=()=>camera.eyes?.sees.hand?'Wave an open hand at your camera, or hit the buzzer.':matchMedia('(hover: none)').matches?'Swipe from side to side, or hit the buzzer.':'Shake your cursor from side to side, or hit the buzzer.';
-const lowerHow=()=>camera.eyes?.sees.hand?'Put your hand down to get out, or hit the button.':'Hit the button to get out.';
+const WAVE={camera:'Wave an open hand at your camera, or hit the button.',touch:'Swipe left and right, or hit the button.',mouse:'Shake your mouse left and right, or hit the button.'};
+const waveBy=()=>{const by=camera.eyes?.sees.hand?'camera':matchMedia('(hover: none)').matches?'touch':'mouse';return{by,how:WAVE[by]};};
+const lowerHow=()=>camera.eyes?.sees.hand?'Put your hand down to get out, or press “Stop talking”.':'Press “Stop talking” to get out.';
 function updateCameraUI(){
- if($('#wave-how')&&!waveSent)$('#wave-how').textContent=waveHow();
+ if($('#wave-how')&&!waveSent){$('#wave-how').textContent=waveBy().how;changeWave(waveBy());}
  document.body.classList.toggle('camera-active',camera.active);
  const label=$('#mode-label');if(label&&!room.active)label.textContent=camera.active?'Camera on. Video stays on this device.':'Optional. Your video never leaves this device.';
  const b=$('#camera-toggle');if(b){b.querySelector('span').textContent=camera.active?'Camera on':'Use my camera';b.setAttribute('aria-pressed',String(camera.active));}
@@ -70,7 +74,7 @@ function renderLobby(){
  setScene('lobby');panel.innerHTML='';
  stage.innerHTML=wings()+alone();
  if(new URLSearchParams(location.search).has('private')){
-  controls.innerHTML=cameraKey()+'<button id="record-bye" class="key">'+icon('mic')+'<span>Record my bye</span></button><p class="key-links"><a href="/">Join the public meeting</a></p><p id="mode-label" class="fine"></p>';
+  controls.innerHTML=cameraKey()+'<button id="record-bye" class="key">'+icon('mic')+'<span>Record my bye</span></button><p class="key-links"><a href="/">Play with others</a></p><p id="mode-label" class="fine"></p>';
   attachCamera();$('#record-bye').onclick=recordBye;
   Buzzer.set({id:'leave-button',lines:['Leave','meeting'],call:true,press:()=>startMeeting()});
  }else{controls.innerHTML='<p id="mode-label" class="fine"></p>';Buzzer.set({id:'leave-button',lines:['Finding','your seat'],locked:true});}
@@ -87,8 +91,8 @@ function renderHost(){
 function samSays(){setCaption(samBeat(state?.samFrame).line,'Sam');}
 function renderWave(){
  waveSent=false;
- panel.innerHTML='<h2>Wave goodbye to everyone</h2><p id="wave-how" role="status">'+waveHow()+'</p><div class="meter" id="wave-meter" role="img" aria-label="Wave-o-meter"><strong>Wave-o-meter</strong><div class="meter-bulbs">'+'<i></i>'.repeat(9)+'</div></div>'+featureCard();
- stage.innerHTML=wings()+alone();
+ panel.innerHTML='<h2>Wave goodbye to everyone</h2><p id="wave-how" role="status">'+waveBy().how+'</p><div class="meter" id="wave-meter" role="img" aria-label="Wave-o-meter"><strong>Wave-o-meter</strong><div class="meter-bulbs">'+'<i></i>'.repeat(9)+'</div></div>'+featureCard();
+ stage.innerHTML=wings()+alone()+waveCue(waveBy());
  controls.innerHTML=cameraKey()+'<button id="escape-button" class="key is-quiet"><span>I really have to go</span></button><p class="fine">Keyboard: <kbd>W</kbd> or <kbd>Space</kbd></p>';attachCamera();$('#escape-button').onclick=()=>sendAction('escape');
  Buzzer.set({id:'wave-button',lines:['Wave','goodbye'],call:true,press:()=>sendAction('wave')});
  setCaption('Leaving without waving? We could never.');updateCameraUI();
@@ -131,7 +135,7 @@ function renderSpotlight(){
  panel.innerHTML='<h2>You raised your hand. Go ahead.</h2><p>Your goodbye wave was taken as a request to speak. The whole room is waiting.</p>'+featureCard();
  stage.innerHTML=yourTurn(lowerHow())+alone();
  controls.innerHTML='<p class="fine">Keyboard: <kbd>Space</kbd></p>';
- Buzzer.set({id:'decline-button',lines:['I have','nothing','to add'],label:'I have nothing to add',call:true,press:()=>sendAction('decline')});
+ Buzzer.set({id:'decline-button',lines:['Stop','talking'],label:'Stop talking',call:true,press:()=>sendAction('decline')});
  setCaption('Actually, one quick thing.');updateCameraUI();
 }
 function renderLeaving(){
@@ -147,7 +151,7 @@ function renderComplete(){
  '<div class="prize"><h3>You’ve won a weekly recurring meeting!</h3><p>Mondays at 9 AM. It only reaches your calendar if you import it.</p><button id="download-calendar" class="key">'+icon('calendar')+'<span>Download the recurring event</span></button></div>'+
  '<canvas id="strip" class="photo-strip" width="1000" height="190" aria-label="Your four souvenir photos"></canvas>'+
  '<p id="notes-status" class="fine">The notetaker is finishing.</p><div id="phone-cameo" class="phone-cameo" aria-live="polite"></div><p id="scorer-status" class="fine"></p>';
- controls.innerHTML='<div class="key-pair"><button class="key" id="download-photo" aria-label="Download photo strip">'+icon('film')+'<span>Photo strip</span></button><button class="key" id="download-receipt" aria-label="Keep the meeting minutes" disabled>'+icon('minutes')+'<span>Minutes</span></button></div><p class="key-links is-extra"><button id="again-link">Play again</button><a href="/">Public meeting</a></p>'+madeFor();
+ controls.innerHTML='<div class="key-pair"><button class="key" id="download-photo" aria-label="Download photo strip">'+icon('film')+'<span>Photo strip</span></button><button class="key" id="download-receipt" aria-label="Keep the meeting minutes" disabled>'+icon('minutes')+'<span>Minutes</span></button></div><p class="key-links is-extra"><button id="again-link">Play again</button><a href="/">Play with others</a></p>'+madeFor();
  $('#again-link').onclick=restart;$('#download-receipt').onclick=()=>extras.download('minutes');$('#download-photo').onclick=()=>extras.download('photo');$('#download-calendar').onclick=()=>extras.download('calendar');
  Buzzer.set({id:'again-button',lines:['One more','quick sync?'],label:'One more quick sync?',press:restart});
  setCaption('This meeting could have been an event.');extras.strip($('#strip'));updateCameraUI();$('#participant-count').textContent='0 people';
@@ -217,7 +221,7 @@ async function sendAction(action,payload={}){
   if(action==='wave'){camera.capture();theatre.wave();waveMeter(3);}
   if(action==='decline')camera.gestureSent=true;
   await api('/api/meetings/'+session.id+'/action',{action,...payload,requestId:crypto.randomUUID()});
-  if(action==='wave'&&$('#wave-how')){waveSent=true;$('#wave-how').textContent='Lovely wave. Now everyone wants a turn.';$('#wave-how').className='good';Buzzer.set({id:'wave-button',lines:['Wave','sent'],locked:true});}
+  if(action==='wave'&&$('#wave-how')){waveSent=true;$('.wave-cue')?.remove();$('#wave-how').textContent='Lovely wave. Now everyone wants a turn.';$('#wave-how').className='good';Buzzer.set({id:'wave-button',lines:['Wave','sent'],locked:true});}
  }catch(e){setError(e.message);}
 }
 function restart(){

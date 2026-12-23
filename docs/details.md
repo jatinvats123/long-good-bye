@@ -44,7 +44,7 @@ The public game is [server/rooms-workflow.js](../server/rooms-workflow.js).
 - The hand and face models run in a Web Worker ([src/eyes-worker.js](../src/eyes-worker.js)), so looking for your wave does not hold up the picture. If a browser cannot do that, the page watches your hand itself.
 - [src/camera.js](../src/camera.js) keeps the last 20 seconds in memory: 8 small pictures a second. The face model scores half-closed eyes and an open mouth for the awkward still. Mouth, looking away, standing still and movement choose the other moments. Without a face model the choice is made from movement alone, and the game says so.
 - [shared.js](../shared.js) says how each copy is shown. Frozen holds one still. Muted stays silent. Enthusiast runs at double speed. The phone is sideways. The old laptop is four seconds late. Hotel Wi-Fi only changes its picture when an Inngest run says so. The echo waits for its debounce.
-- Without a camera you draw for five seconds, or choose a face, hair and something extra in three clicks. The copies change that drawing and repeat your wave.
+- Without a camera you draw ([src/face.js](../src/face.js)), or choose a face, hair and something extra in three clicks. The clock gives you ten seconds and starts with your first line. Every step has a way back, up to the question for your camera. The copies change that drawing and repeat your wave.
 - Pictures for the photo strip stay in the session storage of this tab, recordings stay in memory. Closing the tab removes both.
 - Every scene works without a camera and without a microphone.
 
@@ -76,10 +76,10 @@ The public game is [server/rooms-workflow.js](../server/rooms-workflow.js).
 
 How you play it:
 
-- Wave at the camera, shake the cursor, press W or Space, or hit the buzzer.
+- Wave at the camera, shake the mouse, press W or Space, or hit the red button.
 - In the microphone hunt, move over the televisions and listen for the chewing. The waveform works without sound. Click a Mute button, or reach it with Tab and press M. The server decides whether that was the right one, and when it is quiet.
 - Press H in the first countdown to raise your hand. If you don't, the game mistakes your earlier wave for one.
-- Lower your hand, press Space, or say that you have nothing to add.
+- Lower your hand, press Space, or press **Stop talking**.
 - After you have left, your phone joins the meeting. That is one more step on the server, and it never starts the meeting again.
 
 Under **Behind the goodbye** you can also break things. Bad connection sends pictures through the real throttle. Echo sends a burst into the real debounce. Crash a copy fails a step and retries it, and the wave before it stays saved. Join twice sends a device that throws `NonRetriableError` in a run of its own. These failures in the scheduler are on purpose. Links to the Inngest dashboard open only for people with access to the account; the list of runs in the game is there for everybody.

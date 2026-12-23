@@ -64,15 +64,19 @@ export class Camera{
 
  /* ---------- before the show ---------- */
 
- // Your camera if you like, otherwise five seconds to draw. Resolves true when
+ // Your camera if you like, otherwise ten seconds to draw. Resolves true when
  // the others in the room have a new face to look at.
  async getReady(onLive){
   if(this.active)return this.portrait.lots();
-  const answer=await this.canAsk()?await askForCamera(this,onLive):'draw';
-  this.chosen=answer!=='late';
-  if(answer==='on'||answer==='late')return this.portrait.lots();
-  await this.portrait.edit({declined:'No camera, no problem. You have five seconds.',dead:'Your camera did not answer. You have five seconds.'}[answer]);
-  return true;
+  this.hurried=false;
+  // Whoever goes back from the drawing gets the question again.
+  for(;;){
+   const answer=await this.canAsk()?await askForCamera(this,onLive):'draw';
+   this.chosen=answer!=='late';
+   if(answer==='on'||answer==='late')return this.portrait.lots();
+   const lead={declined:'No camera, no problem. You have ten seconds.',dead:'Your camera did not answer. You have ten seconds.'}[answer];
+   if(await this.portrait.edit({...(lead?{lead}:{}),back:await this.canAsk()?'Back':''})||this.hurried)return true;
+  }
  }
  // There is nothing to ask without a camera, or after a "never" to the browser.
  async canAsk(){
@@ -81,7 +85,7 @@ export class Camera{
   try{return(await navigator.mediaDevices.enumerateDevices()).some(d=>d.kind==='videoinput');}catch{return true;}
  }
  // The goodbye has begun without waiting for your answer.
- hurry(){this.answerNow?.();this.portrait.doneNow?.();}
+ hurry(){this.hurried=true;this.answerNow?.();this.portrait.doneNow?.();}
 
  /* ---------- recording ---------- */
 

@@ -26,7 +26,7 @@ Leaving a meeting is one click. This is the longest way I could find to do it: f
 
 ## What happens
 
-1. You press **Leave**. The show wants your camera. If you say no, you get five seconds to draw
+1. You press **Leave**. The show wants your camera. If you say no, you get ten seconds to draw
    your face. Then twelve televisions switch on, and all twelve are you.
 2. Sam, the host, has three quick things. Then twelve. Then forty-seven.
 3. Everybody in the room has to wave. With a camera you really wave, without one you hit the buzzer.
@@ -84,7 +84,8 @@ Press **Behind the goodbye** while you play to see the real runs. At the end, th
 ## Friends, or alone
 
 - `/room/any-name` is a room for you and your friends.
-- **Private meeting** in the lobby is a longer game for one. Somebody left their microphone on, and your goodbye wave gets mistaken for a raised hand.
+- **Invite a friend** copies a link to your room. You can only get out together.
+- **Play alone** is a longer game for one. Somebody left their microphone on, and your goodbye wave gets mistaken for a raised hand.
 
 ## Run it yourself
 

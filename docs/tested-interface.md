@@ -115,3 +115,24 @@ has to come down, and a hand that stayed up cancelled every new countdown.
   cancelled exits, and then everybody is out.
 - The camera button is the brightest one on the start screen and in the question after
   Leave. Drawing stays one click away.
+
+## Drawing a face, 24 December 2026
+
+A second recording, four minutes long, showed how the way without a camera feels:
+
+- The drawing screen showed the old cartoon, so nobody knew where to draw. Now it is
+  empty, a pencil shows what to do, and the clock starts with the first line.
+- A line stopped after 48 points, which a quick mouse uses up in a second. Now it goes
+  on for as long as the button is down.
+- There was no way back from the cartoon. Now there is one at every step, up to the
+  question for the camera (`camera-check.js`).
+- How to wave is written across the stage, for a camera, a mouse or a finger.
+- In a room that was used before, the opening showed old "Bye!" labels and lit bulbs,
+  and the clock stood still. All three are gone.
+
+## Playing with a friend, 24 December 2026
+
+- "Invite a friend" copies the link to your room and says what it is for. On a phone it
+  opens the share menu. "Play alone" is the private meeting.
+- Both players read what the other one did: who is here, who pressed Leave, who has not
+  waved yet, and who raised a hand (`rooms-browser-check.js`).

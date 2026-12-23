@@ -31,7 +31,7 @@ async function wholeShow(){
  await p.waitForTimeout(3000);assert.ok(!actions.includes('wave'),'Sitting still is not a wave');await hand(p,'wave');
  await phase(p,'goodbyes',8000);assert.ok(actions.includes('wave'),'The wave was seen by the hand model');await hand(p,'down');await p.waitForTimeout(3000);await p.screenshot({path:'test-results/camera-goodbyes.png'});
  await phase(p,'countdown');await p.waitForTimeout(700);await hand(p,'up');await phase(p,'spotlight',9000);assert.ok(actions.includes('raise'),'A raised hand stops everybody');
- await p.getByText('Put your hand down to get out, or hit the button.').waitFor();await p.waitForTimeout(1500);await hand(p,'down');await p.getByText('Okay. Never mind.').waitFor({timeout:5000});
+ await p.getByText('Put your hand down to get out, or press “Stop talking”.').waitFor();await p.waitForTimeout(1500);await hand(p,'down');await p.getByText('Okay. Never mind.').waitFor({timeout:5000});
  await phase(p,'countdown');assert.ok(actions.includes('decline'),'Lowering it gives the floor back');
  // Raised again and never lowered: that stops the exit once more, not for ever.
  await p.waitForTimeout(700);await hand(p,'up');await phase(p,'spotlight',9000);await phase(p,'countdown',20000);await phase(p,'complete',12000);assert.equal(actions.filter(a=>a==='raise').length,2,'One raised hand counts once');
@@ -59,14 +59,24 @@ async function unplugged(){
  const p=await visitor('cable','yes');await p.locator('#casting-camera').click();await p.locator('.casting').waitFor({state:'detached',timeout:12000});assert.equal((await camera(p)).on,true);
  await p.evaluate(()=>testCamera.unplug());await p.getByText('Your camera stopped. Your avatar is taking over.').waitFor();assert.equal((await camera(p)).on,false);assert.equal(await p.locator('#camera-source').evaluate(v=>v.srcObject),null);
 }
+// A wrong click is no trap: every step leads back, up to the question. And one long
+// line stays one long line.
+async function wayBack(){
+ const p=await visitor('back','yes'),back=()=>p.locator('.face-back').click(),says=text=>p.getByText(text,{exact:true}).waitFor({timeout:5000});
+ await p.locator('#casting-draw').click();await drawing(p);await p.getByText('Draw here',{exact:true}).waitFor();await back();await says('Cameras on, please');
+ await p.locator('#casting-draw').click();await p.locator('#draw-skip').click();await p.getByRole('button',{name:'Long',exact:true}).click();await says('Now some hair');await back();await says('Pick a face shape');await back();await drawing(p);
+ const box=await p.locator('.is-paper canvas').boundingBox();for(let i=0;i<=90;i++){const a=i/6;await p.mouse.move(box.x+box.width*(.5+.3*Math.sin(a)),box.y+box.height*(.5-.4*Math.cos(a)));if(!i)await p.mouse.down();}await p.mouse.up();
+ await p.locator('#draw-done').click();await phase(p,'reveal',9000);const lines=await p.evaluate(()=>JSON.parse(localStorage.getItem('goodbye-portrait')).strokes.map(s=>s.points));
+ assert.ok(lines.length>1&&lines.flat().length>80,'The pencil goes on after 48 points');assert.deepEqual(lines[1][0],lines[0].at(-1),'without a gap');
+}
 // Three visitors at a time, and everybody goes home before the next ones come.
 const goHome=()=>Promise.all(browser.contexts().map(c=>c.close()));
 try{
  const half=process.argv[2],result={ok:true};
  if(half!=='failures'){await wholeShow();await goHome();Object.assign(result,{askedAfterLeave:true,twelveTelevisionsSwitchOn:true,waveRaiseLowerSeenByHandModel:true,offAtTheEnding:true});}
  if(half!=='show'){
-  await Promise.all([refused(),nothingToAsk('none'),nothingToAsk('never')]);await goHome();await Promise.all([dead(),changedMind(),unplugged()]);
-  Object.assign(result,{refused:true,noCamera:true,blockedBefore:true,noPicture:true,lateYes:true,unplugged:true});
+  await Promise.all([refused(),nothingToAsk('none'),nothingToAsk('never')]);await goHome();await Promise.all([dead(),changedMind(),unplugged()]);await goHome();await wayBack();
+  Object.assign(result,{refused:true,noCamera:true,blockedBefore:true,noPicture:true,lateYes:true,unplugged:true,wayBack:true});
  }
  assert.ok(posts.every(body=>body.length<4000&&!/base64|image\/|video\//.test(body)),'No picture ever leaves the page');assert.deepEqual(errors,[]);
  Object.assign(result,{mediaUploads:0,errors});await writeFile('test-results/camera-check'+(half?'-'+half:'')+'.json',JSON.stringify(result,null,2));

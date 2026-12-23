@@ -91,6 +91,8 @@ export class Theatre{
  place(){
   // A television that leans in may cover a neighbour's name. Then the name steps back.
   const ahead=this.show.ahead(),safe=this.show.safe,tiles=[...this.stage.querySelectorAll('.tile[data-box]')];
+  // Names stand in front of everything, so they wait until the curtain is open.
+  this.stage.classList.toggle('is-veiled',this.show.p.curtain<.8);
   if(ahead.length&&!this.leaning)for(const el of tiles){const name=el.querySelector('.tile-plate'),all=el.offsetWidth||1;el.half=(name?.offsetWidth||0)/all/2;el.mid=(name?.offsetLeft||0)/all+el.half;}
   this.leaning=ahead.length>0;
   for(const el of tiles){
@@ -101,7 +103,7 @@ export class Theatre{
    if(el.pinned===key)continue;el.pinned=key;el.style.visibility='';
    el.style.width=w+'px';el.style.height=h+'px';el.style.setProperty('--w',w+'px');
    // Wide bubbles on small screens grow away from the nearest edge.
-   const mid=x+w/2;el.dataset.side=mid-w<safe.x?'left':mid+w>safe.x+safe.width?'right':'mid';el.classList.toggle('is-small',w<140);el.classList.toggle('is-short',w<164);el.classList.toggle('is-tiny',w<72);
+   const mid=x+w/2;el.dataset.side=mid-w<safe.x?'left':mid+w>safe.x+safe.width?'right':'mid';el.classList.toggle('is-small',w<140);el.classList.toggle('is-short',w<174);el.classList.toggle('is-tiny',w<72);
    const flat=Math.abs(c[1][1]-c[0][1])<1.2&&Math.abs(c[3][0]-c[0][0])<1.6;
    el.style.transform=flat?'translate('+Math.round(x)+'px,'+Math.round(y)+'px)':quad(w,h,c);
   }

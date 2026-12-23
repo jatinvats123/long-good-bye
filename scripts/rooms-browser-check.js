@@ -10,7 +10,9 @@ try{
  await Promise.all([one.goto(url),two.goto(url)]);await Promise.all([one.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:30000}),two.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:30000})]);
  // One you per meeting: a second tab of somebody who is already here is turned away.
  const duplicate=await a.newPage();duplicate.on('pageerror',e=>errors.push(e.message));await duplicate.goto(url);await duplicate.getByText('One you per meeting.',{exact:true}).waitFor({timeout:30000});await duplicate.close();
- await one.getByRole('button',{name:'Leave meeting',exact:true}).click();await drawInstead(one);
+ // Two people always know what the other one did, and what that means for them.
+ for(const p of[one,two])await p.getByText(/^You are in here with .+\. You can only leave together\.$/).first().waitFor({timeout:10000});
+ await one.getByRole('button',{name:'Leave meeting',exact:true}).click();await drawInstead(one);await two.getByText(/ pressed Leave!$/).waitFor({timeout:30000});assert.equal(await one.locator('.news').count(),0);
  await Promise.all([phase(one,'wave'),phase(two,'wave')]);
  // A friend who opens the link now cannot join this goodbye, but keeps a place for the next one.
  const late=await(await person()).newPage();late.on('pageerror',e=>errors.push(e.message));await late.goto(url);await late.getByText('They are still saying goodbye. You get the next one.').waitFor({timeout:30000});assert.equal(await late.locator('#buzzer button').isDisabled(),true);assert.equal(await late.evaluate(()=>document.body.dataset.phase),'lobby');
@@ -20,9 +22,9 @@ try{
  await phase(one,'goodbyes');await one.waitForFunction(()=>document.querySelector('#feature-card:not(.is-empty)'),{},{timeout:20000});await phones(one);
  await Promise.all([phase(one,'countdown'),phase(two,'countdown')]);
  await two.keyboard.press('h');await Promise.all([phase(one,'spotlight'),phase(two,'spotlight')]);assert.match(await one.locator('#room-prompt').textContent(),/raised their hand\. Go ahead\./);assert.match(await two.locator('#room-prompt').textContent(),/^You raised your hand\./);
- assert.deepEqual([await one.locator('.your-turn').count(),await two.locator('.your-turn').count()],[0,1],'Only whoever raised a hand is told how to get out');
+ assert.deepEqual([await one.locator('.your-turn').count(),await two.locator('.your-turn').count()],[0,1],'Only whoever raised a hand is told how to get out');await one.getByText('Nobody gets out until they are done.').waitFor();
  await mkdir('test-results',{recursive:true});await one.screenshot({path:'test-results/room-spotlight.png',fullPage:true});await one.waitForFunction(()=>document.querySelector('#feature-card:not(.is-empty)'),{},{timeout:20000});await phones(one);
- await two.getByRole('button',{name:'I have nothing to add'}).click();await Promise.all([phase(one,'complete'),phase(two,'complete')]);await one.getByRole('button',{name:'Download the room minutes'}).waitFor();await one.waitForFunction(()=>!document.querySelector('#room-minutes').disabled,{},{timeout:30000});
+ await two.getByRole('button',{name:'Stop talking'}).click();await Promise.all([phase(one,'complete'),phase(two,'complete')]);await one.getByRole('button',{name:'Download the room minutes'}).waitFor();await one.waitForFunction(()=>!document.querySelector('#room-minutes').disabled,{},{timeout:30000});
  const lit=p=>p.locator('#bulbs .bulb.is-lit').count(),before=await lit(two);await one.waitForFunction(()=>document.querySelectorAll('.is-recap .recap-plate').length===12,{},{timeout:20000});assert.equal(await lit(one),12,'A shared round lights every feature');
  await two.reload();await phase(two,'complete');await two.waitForFunction(n=>document.querySelectorAll('#bulbs .bulb.is-lit').length>=n,before,{timeout:10000});await one.setViewportSize({width:390,height:844});assert.equal(await one.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  const download=two.waitForEvent('download');await two.getByRole('button',{name:'Download the room minutes'}).click();await download;

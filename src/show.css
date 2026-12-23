@@ -77,10 +77,12 @@ body:not([data-phase=lobby],[data-phase=alone],[data-phase=expired]) .call .meet
 [data-layout=beside]:is([data-phase=goodbyes],[data-phase=mic-hunt],[data-phase=wrap],[data-recap]) #view{inset:calc(var(--top) + 12px) calc(var(--side) + 18px) 10px 9px}
 .stage{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 
-/* ---------- the spotlight: the whole room waits for you ---------- */
-.your-turn{position:absolute;z-index:2;left:0;right:calc(var(--side) + 9px);top:calc(var(--top) + 6.6dvh);display:grid;justify-items:center;gap:.5em;padding:0 14px;text-align:center;font-size:clamp(17px,1.5vw,25px)}
-.your-turn strong{font:400 2.3em/1.1 Shrikhand,serif;color:var(--cream);text-shadow:0 .07em 0 #5f0f0b,0 .14em .35em #1a0502}
-.your-turn span{padding:.3em .85em .36em;border-radius:var(--round);background:var(--gold);color:var(--ink);font-weight:600;line-height:1.2;box-shadow:0 4px 0 #b06a0a}
+/* ---------- what to do now, across the stage ---------- */
+.cue{position:absolute;z-index:2;left:0;right:calc(var(--side) + 9px);top:calc(var(--top) + 6.6dvh);display:grid;justify-items:center;gap:.5em;padding:0 14px;text-align:center;font-size:clamp(17px,1.5vw,25px)}
+.cue strong{-webkit-text-stroke:.09em #5f0f0b;paint-order:stroke fill;font:400 2.3em/1.1 Shrikhand,serif;color:var(--cream);text-shadow:0 .07em 0 #5f0f0b,0 .14em .35em #1a0502}
+.cue span{display:inline-flex;align-items:center;gap:.5em;padding:.3em .85em .36em;border-radius:var(--round);background:var(--gold);color:var(--ink);font-weight:600;line-height:1.2;box-shadow:0 4px 0 #b06a0a}
+
+.swing{display:inline-flex;font-size:1.35em}.is-veiled .tile{opacity:0}.is-wings .tile{transition:opacity .25s}
 
 /* ---------- the opening: nothing but televisions and one line ---------- */
 [data-phase=reveal]{--desk:84px}
@@ -258,12 +260,19 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .portrait-dialog[open]{animation:pop .4s var(--ease)}
 .portrait-dialog h2{font:400 35px/1.12 Shrikhand,serif;text-shadow:0 3px 0 #4d0805;text-align:center;padding-bottom:3px}
 .dialog-lead{text-align:center;font-size:18px;margin:4px 0 14px}
-.canvas-frame{width:min(100%,(100dvh - var(--rest,330px))*1.6);margin-inline:auto;background:var(--cream);border-radius:var(--round);padding:9px;box-shadow:0 5px 0 #4d0805}.avatar-picker{--rest:372px}.casting{--rest:306px}
+.canvas-frame{width:min(100%,(100dvh - var(--rest,330px))*1.6);margin-inline:auto;background:var(--cream);border-radius:var(--round);padding:9px;box-shadow:0 5px 0 #4d0805}.avatar-picker{--rest:436px}.casting{--rest:306px}
 .canvas-frame canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;border-radius:6px;touch-action:none;cursor:crosshair}.avatar-preview{cursor:default!important}
 .draw-tools{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:18px 0 16px}
 .draw-colors{display:flex;gap:10px}.draw-colors button{width:44px;height:44px;border-radius:50%;border:4px solid #4d0805;background:var(--swatch);padding:0;transition:transform .12s}.draw-colors [aria-pressed=true]{border-color:var(--gold);transform:scale(1.12)}
 #draw-time{font-weight:700;font-size:20px;color:var(--gold);background:#140502;border-radius:8px;padding:5px 14px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dialog-actions.is-three{grid-template-columns:auto 1fr 1fr}
+.portrait-dialog .is-quiet{background:#5f0f0b;color:#ffe9c4;box-shadow:0 4px 0 #3b0704}.portrait-dialog .is-quiet:hover{background:#78140f}
+.portrait-dialog .is-hot:enabled{background:linear-gradient(#ffe07a,var(--gold) 55%,#ffb21f);color:#4a1206;box-shadow:0 4px 0 #b06a0a,0 0 0 3px #fff4d6}.portrait-dialog .is-hot:disabled{background:#4d0805;color:#d79c86;box-shadow:0 4px 0 #360503}
+.is-paper{position:relative}.draw-hint{position:absolute;inset:9px;display:grid;place-items:center;pointer-events:none;color:#fff4d6}
+.draw-example{grid-area:1/1;width:100%;height:100%}.draw-example>path{fill:none;stroke:#fff4d6a6;stroke-width:4.5;stroke-linecap:round;stroke-dasharray:1 1}.draw-example g{fill:var(--gold);offset-path:path('M160 38C196 38 212 66 211 98C210 132 190 160 160 160C130 160 110 132 109 98C108 66 124 38 160 38');offset-rotate:0deg}
+.draw-hint strong{grid-area:1/1;font:400 clamp(24px,4.4vw,34px)/1 Shrikhand,serif;text-shadow:0 .08em 0 #0f3563}
+#draw-again{margin-right:auto;background:none;border:0;padding:6px 2px;color:#ffe9c4;font-weight:500;font-size:15.5px;text-decoration:underline;text-underline-offset:4px}#draw-again:disabled{opacity:.35}
+.avatar-steps{display:flex;justify-content:space-between;align-items:center;margin-top:18px;font-weight:600;font-size:17px;color:var(--butter)}
 /* The camera question. Its frame is a window onto the show, not something to draw on. */
 .casting .canvas-frame{margin-bottom:20px}.casting .canvas-frame canvas{cursor:default;touch-action:auto}
 .casting .key{min-height:52px;font-size:17px}.casting .is-hot:enabled{font-size:18px}.casting #casting-draw{background:#5f0f0b;color:#ffe9c4;box-shadow:0 4px 0 #3b0704}.casting #casting-draw:hover{background:#78140f}.casting .is-hot:disabled{background:#4d0805;color:#f2c9a0;box-shadow:0 4px 0 #360503}.casting[data-scene=live] .is-hot{background:var(--gold);color:#4a1206;box-shadow:0 4px 0 var(--amber)}
@@ -274,6 +283,10 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .avatar-choice:hover{background:#fff1c9;transform:translateY(-2px)}.avatar-choice:active{transform:translateY(3px);box-shadow:0 1px 0 var(--amber)}
 
 /* ---------- motion: entrances, a calling buzzer, nothing idle ---------- */
+@keyframes swing{from{translate:-.42em 0;rotate:-14deg}to{translate:.42em 0;rotate:14deg}}
+@keyframes follow{to{offset-distance:100%}}
+@keyframes sketch{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes gone{to{opacity:0;visibility:hidden}}
 @keyframes light{0%,100%{box-shadow:0 4px 0 #b06a0a,0 0 0 3px #fff4d6,0 0 8px 2px #ffc53a55}50%{box-shadow:0 4px 0 #b06a0a,0 0 0 3px #fff4d6,0 0 30px 9px #ffc53acc}}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @keyframes drop{from{opacity:0;transform:translateY(-14px)}}
@@ -288,7 +301,10 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  .panel>*{animation:pop .5s var(--ease) backwards}.panel>:nth-child(2){animation-delay:.07s}.panel>:nth-child(3){animation-delay:.14s}.panel>:nth-child(n+4){animation-delay:.21s}
  [data-phase=lobby] .key:is(#room-camera,#camera-toggle)[aria-pressed=false],.casting .is-hot:enabled{animation:light 1.7s ease-in-out infinite}
  .is-calling{animation:call 1.7s ease-in-out infinite}.is-calling:hover{animation:none}
- .tile-bubble:not(:empty),.your-turn strong.is-new{animation:pop .32s var(--ease)}
+ .tile-bubble:not(:empty),.cue strong.is-new{animation:pop .32s var(--ease)}
+ .draw-example>path{animation:sketch 2.6s linear infinite}.draw-example g{animation:follow 2.6s linear infinite}
+ .news.is-brief{animation:pop .45s .35s var(--ease) backwards,gone .5s 4.4s forwards}
+ .cue:not(.is-brief){animation:pop .45s .55s var(--ease) backwards}.swing{animation:swing .42s ease-in-out infinite alternate}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -330,7 +346,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  [data-layout=front] .buzzer{width:206px;margin:2px 0 4px}[data-phase=lobby] .buzzer{width:196px}.buzzer-slot{min-height:auto}
  [data-layout=front] .keys{justify-self:center;justify-content:center;gap:10px;max-width:none}[data-layout=front] .key{min-height:44px}
  [data-layout=front] :is(.key-links,.fine){justify-content:center;text-align:center;font-size:15px}[data-layout=front] .fine{font-size:14px}
- .your-turn{right:0;top:calc(var(--top) + 26px);font-size:min(12.5px,3.2vw);gap:.4em}.your-turn span{font-size:min(13.5px,3.4vw)}
+ .cue{right:0;top:calc(var(--top) + 26px);font-size:min(12.5px,3.2vw);gap:.4em}.cue span{font-size:min(13.5px,3.4vw)}.news strong{font-size:1.78em}
  [data-phase=lobby] .key:is(#room-camera,#camera-toggle)[aria-pressed=false]::before{left:4px;translate:0;font-size:12px;padding:3px 8px}
  [data-layout=front] .key-links{gap:2px 14px}[data-layout=front] :is(.key-links button,.key-links a){font-size:14.5px}
  [data-layout=front] .countdown-note{text-align:center;font-size:20px}
@@ -377,7 +393,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  @container people (max-height:73px){.human canvas{height:calc(100cqh - 15px);object-fit:cover}}
  .prize{padding:12px 15px 14px}.prize h3{font-size:18px}.prize p{font-size:15px}.prize .key{margin-top:8px}
  #workflow-dialog{border-left:0;padding:16px 18px 30px}.lamps{grid-template-columns:1fr}.drawer-heading h2{font-size:28px}
- .portrait-dialog{padding:20px 18px 24px}.portrait-dialog h2{font-size:28px}.draw-tools{flex-wrap:wrap}.draw-colors button{width:42px;height:42px}#avatar-choices{gap:9px}.dialog-actions{grid-template-columns:1fr}.casting .is-hot{order:-1}.casting .canvas-frame{margin-bottom:16px}.dialog-note{margin-top:14px;font-size:14.5px}
+ .portrait-dialog{padding:20px 18px 24px}.portrait-dialog h2{font-size:28px}.draw-tools{flex-wrap:wrap}.draw-colors button{width:42px;height:42px}#avatar-choices{gap:9px}.dialog-actions{grid-template-columns:1fr}.dialog-actions.is-three{grid-template:"done done" "back skip"/auto 1fr;gap:12px}.portrait-dialog:has(.is-paper){--rest:408px}.is-three #draw-done{grid-area:done}.is-three .face-back{grid-area:back}.is-three #draw-skip{grid-area:skip}.casting .is-hot{order:-1}.casting .canvas-frame{margin-bottom:16px}.dialog-note{margin-top:14px;font-size:14.5px}
 }
 /* Phones with little height, like an iPhone with the Safari bars showing: tighter, never cut off. */
 @media(max-width:480px) and (max-height:760px){.panel h2{font-size:clamp(18px,5.4vw,24px)}.no-3d .title{display:none}}
@@ -418,7 +434,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .no-3d .recap>.bulb{left:.4em;top:.4em;bottom:auto}.no-3d .recap-plate{inset:auto 0 0;border-radius:0;box-shadow:none}
 .no-3d :is(.flat-you,.flat-sam){display:block;position:absolute;left:50%;bottom:44px;translate:-50% 0;height:min(66%,430px);max-width:88%;aspect-ratio:8/5.6;border:9px solid #97160f;outline:3px solid var(--gold);outline-offset:-9px;border-radius:20px;overflow:hidden;background:var(--butter)}
 .no-3d :is(.flat-you,.flat-sam)>span{position:absolute;inset:auto 0 0;padding:7px;text-align:center;font:400 24px/1.1 Shrikhand,serif;color:var(--wine);background:var(--gold)}
-.no-3d .your-turn{right:0;top:2.6dvh}.no-3d[data-phase=spotlight] .flat-you{top:58%;width:min(520px,66%)}
+.no-3d .cue{right:0;top:2.6dvh}.no-3d[data-phase=spotlight] .flat-you{top:58%;width:min(520px,66%)}
 .no-3d .flat-sam canvas{display:block;width:100%;height:100%}
 .no-3d[data-layout=beside] :is(.flat-you,.flat-sam){bottom:auto;top:50%;translate:-50% -50%;height:auto;width:min(620px,78%)}.no-3d[data-layout=beside] .flat-sam{aspect-ratio:4/3;width:min(620px,78%,92dvh)}
 .no-3d[data-phase=lobby] :is(.flat-you,.flat-sam){height:min(54%,430px)}
