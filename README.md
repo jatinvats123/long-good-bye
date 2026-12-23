@@ -13,7 +13,14 @@ It takes less than a minute. A camera is best, a cartoon of you is fine too.
   </picture>
 </a>
 
-<sub>That's me, trying to leave on the live site. [Watch the full film with sound](#the-full-film-with-sound), because the voices are me too.</sub>
+<sub>That's me, trying to leave on the live site.</sub>
+
+<details>
+<summary><b>Watch the full film with sound</b> (48 seconds). The voices are me too.</summary>
+
+https://github.com/user-attachments/assets/dd734f88-b68d-4816-a9ee-6bafb6e79347
+
+</details>
 
 Leaving a meeting is one click. This is the longest way I could find to do it: for one person it takes 31 Inngest runs and about 100 steps.
 
@@ -27,10 +34,6 @@ Leaving a meeting is one click. This is the longest way I could find to do it: f
 6. You're out. This meeting could have been an event.
 
 People who open the link at the same time land in the same room, and they have to get out together.
-
-## The full film, with sound
-
-https://github.com/user-attachments/assets/dd734f88-b68d-4816-a9ee-6bafb6e79347
 
 ## The twelve features
 
@@ -55,21 +58,7 @@ Press **Behind the goodbye** while you play to see the real runs. At the end, th
 
 ## One click, drawn
 
-```mermaid
-%%{init: {"theme": "base", "flowchart": {"rankSpacing": 26, "nodeSpacing": 34, "wrappingWidth": 330}, "themeVariables": {"fontSize": "15px", "primaryColor": "#ffe3a1", "primaryTextColor": "#3a1206", "primaryBorderColor": "#c8321f", "lineColor": "#d9572b"}}}%%
-flowchart TD
-  leave(["You press Leave"]) --> sam["Sam's agenda: 3, 12, 47<br/>durable steps"]
-  sam --> people["One goodbye for each person<br/>fan-out"]
-  sam --> copies["Your eleven copies<br/>throttling, debounce, fail fast"]
-  people --> wave["Did you wave?<br/>wait for event"]
-  wave --> mute["Find the unmute button<br/>invoke"]
-  mute --> speak["Three may speak at once, you go first<br/>concurrency keys, priority"]
-  speak --> bye["Bye! Bye! Bye!<br/>batching"]
-  bye --> door["Six seconds to the exit,<br/>unless somebody raises a hand<br/>sleep and cancel"]
-  copies --> door
-  door --> out(["This meeting could have been an event"])
-  out --> notes["Minutes by one of two AI notetakers<br/>agent evals"]
-```
+<img src="docs/one-click.png" width="560" alt="You press Leave. Sam's agenda grows from 3 to 12 to 47: durable steps. Then two things happen at once. One goodbye starts for each person: fan-out. It asks if you waved: wait for event. It finds the unmute button: invoke. Three may speak at once and you go first: concurrency keys and priority. Bye, bye, bye: batching. Meanwhile your eleven copies perform: throttling, debounce, fail fast. When both are done, it is six seconds to the exit, unless somebody raises a hand: sleep and cancel. This meeting could have been an event. At the end one of two AI notetakers writes the minutes: agent evals.">
 
 ## What is real and what is a joke
 
