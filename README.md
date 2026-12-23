@@ -20,7 +20,7 @@ It takes less than a minute. A camera is best, a cartoon of you is fine too.
 <details>
 <summary><b>Watch the full film with sound</b> (70 seconds). The voices are me too.</summary>
 
-https://github.com/user-attachments/assets/9bbfc017-dc1f-4a2d-83ff-a7be5d84817c
+https://github.com/user-attachments/assets/92b3a4f4-1954-4f27-be97-1ddf535f43c2
 
 </details>
 
