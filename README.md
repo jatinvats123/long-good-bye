@@ -1,6 +1,8 @@
 # The Long Goodbye
 
-**You press Leave. Eleven copies of you want to say goodbye first.**
+**The meeting is over. Nobody leaves.**
+
+So you press Leave, and eleven copies of you want to say goodbye first.
 
 ### [Play it live](https://the-long-goodbye.onrender.com)
 
@@ -22,7 +24,16 @@ https://github.com/user-attachments/assets/dd734f88-b68d-4816-a9ee-6bafb6e79347
 
 </details>
 
-Leaving a meeting is one click. This is the longest way I could find to do it: for one person it takes 31 Inngest runs and about 100 steps.
+Leaving a meeting is one click. This is the longest way I could find to do it: for one person it takes about thirty Inngest runs and a hundred steps.
+
+## Try this
+
+1. Press **Leave meeting**, say yes to the camera, and wave as if you mean it.
+2. When the exit counts down, raise your hand. Now nobody leaves, and everybody waits for your question.
+3. Press **Behind the goodbye** while you play. Twelve lamps, and below them the real runs.
+4. Open the link on your phone as well. The two of you can only get out together.
+
+No camera? Draw your face, or put on a cartoon, and use the buttons.
 
 ## What happens
 
@@ -55,11 +66,17 @@ One visit uses all twelve. Each link goes to the lines that do it.
 | 11 | **Batching** | The "Bye!" messages are written together, up to five at a time. | [`batchEvents`](server/rooms-workflow.js#L457) |
 | 12 | **Agent Evals** | One of two AI notetakers writes the minutes, Corporate or Brutally Honest. It scores if somebody downloads them. | [`group.experiment`](server/rooms-workflow.js#L745-L759), [`createDefer`](server/rooms-workflow.js#L590-L635) |
 
-Press **Behind the goodbye** while you play to see the real runs. At the end, the twelve televisions show what each feature did in your own goodbye.
+At the end, the twelve televisions show what each feature did in your own goodbye.
 
 ## One click, drawn
 
 <img src="docs/one-click.png" width="560" alt="You press Leave. Sam's agenda grows from 3 to 12 to 47: durable steps. Then two things happen at once. One goodbye starts for each person: fan-out. It asks if you waved: wait for event. It finds the unmute button: invoke. Three may speak at once and you go first: concurrency keys and priority. Bye, bye, bye: batching. Meanwhile your eleven copies perform: throttling, debounce, fail fast. When both are done, it is six seconds to the exit, unless somebody raises a hand: sleep and cancel. This meeting could have been an event. At the end one of two AI notetakers writes the minutes: agent evals.">
+
+## One click, for real
+
+<img src="docs/runs.png" width="838" alt="A list of 33 Inngest runs, oldest first. A visitor is admitted, the room-wide goodbye starts, and twelve pictures arrive over hotel Wi-Fi. The frozen laptop fails. The echo is debounced, frantic waves settle, the unmute button is found, three speakers speak and the byes are batched. The first exit is cancelled, the second one completes. The minutes are written, and a last run is still waiting to see if anybody downloads them.">
+
+One goodbye with one raised hand, as the Inngest Dev Server lists it, oldest run first. The frozen laptop is supposed to fail. The cancelled exit is the raised hand. The last run is still waiting to see if anybody downloads the minutes.
 
 ## What is real and what is a joke
 
