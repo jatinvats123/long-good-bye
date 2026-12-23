@@ -1,27 +1,25 @@
 // The plain link, the way strangers use it: three visitors who arrive at
 // different moments, look away, come back and play again.
-import { chromium } from 'playwright';
+import { base,launch,paintCamera,drawInstead } from './painted-camera.js';
 import assert from 'node:assert/strict';
 import { mkdir,writeFile } from 'node:fs/promises';
-const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined);
-const browser=await chromium.launch({...(channel?{channel}:{}),headless:true,args:process.platform==='win32'?['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']:[]});
-const base=process.env.TEST_BASE||'http://127.0.0.1:3001',errors=[],started=Date.now(),at={};
+const browser=await launch(),errors=[],started=Date.now(),at={};
 const mark=name=>{at[name]=Math.round((Date.now()-started)/100)/10;};
 async function visitor(){
- const page=await(await browser.newContext({viewport:{width:1000,height:640}})).newPage();page.on('pageerror',e=>errors.push(e.message));
+ const context=await browser.newContext({viewport:{width:1000,height:640}}),page=await context.newPage();await paintCamera(context);page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base);await page.locator('#room-leave:not(:disabled)').waitFor({timeout:30000});return page;
 }
 const room=p=>p.evaluate(()=>JSON.parse(sessionStorage.getItem('goodbye-room')).room),scene=p=>p.evaluate(()=>document.body.dataset.phase);
 const phase=(p,value,timeout=60000)=>p.waitForFunction(v=>document.body.dataset.phase===v,value,{timeout});
 const look=(p,hidden)=>p.evaluate(hidden=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});document.dispatchEvent(new Event('visibilitychange'));},hidden);
-async function leave(p){await p.locator('#room-leave:not(:disabled)').click();await p.locator('#draw-skip').click();for(const text of['Round','Fluffy','Glasses'])await p.getByRole('button',{name:text,exact:true}).click();}
+async function leave(p){await p.locator('#room-leave:not(:disabled)').click();await drawInstead(p);}
 try{
  const[ann,bob]=await Promise.all([visitor(),visitor()]);
  assert.equal(await room(ann),await room(bob),'Two people on the plain link wait in the same lobby');
  await ann.getByText('1 other person is stuck in here with you.').waitFor({timeout:10000});
  // Bob looks at another tab. Ann must not have to wait for his wave.
  await look(bob,true);await ann.getByText('You are the first one here.').waitFor({timeout:5000});await leave(ann);await phase(ann,'wave');mark('annWave');
- assert.equal(await ann.locator('.human').count(),1,'A goodbye only shows the people who are in it');
+ assert.equal(await ann.locator('.human').count(),0,'Nobody else is in this goodbye, so there is nobody to show');
  // Bob comes back in the middle of it and gets a lobby of his own.
  await look(bob,false);await bob.waitForFunction(old=>JSON.parse(sessionStorage.getItem('goodbye-room')||'{}').room&&JSON.parse(sessionStorage.getItem('goodbye-room')).room!==old,await room(ann),{timeout:20000});
  await bob.locator('#room-leave:not(:disabled)').waitFor({timeout:20000});assert.equal(await scene(bob),'lobby');mark('bobHasALobby');

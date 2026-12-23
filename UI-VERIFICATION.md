@@ -40,17 +40,40 @@ Run against a separate copy of the app with its own ports and database.
 - `rooms-browser-check.js`: two browsers in one room, shared wave prompt, one
   hand cancelling both exits, reconnect, second tab rejected.
 - `camera-check.js` and `media-check.js`: local hand model, eleven different
-  copies, held Wi-Fi frames, camera and microphone release, no uploads. Edge's
-  synthetic camera sometimes dies by itself with no app code running. Both
-  scripts retry only in that case, and check that the app recovered.
+  copies, held Wi-Fi frames, camera and microphone release, no uploads. Since
+  23 December they use a painted camera, see below.
 - Every screen was looked at on 1440x810 and 390x844, and the private game also
   at 1366x650: avatar, drawing, webcam, no 3D, reduced motion, early exit, no wave and
   expired meetings.
 - `api-check.js`: concurrency, retries, no-wave timeout, cancellation, artifacts.
 - Speed on Intel UHD graphics at 1440x810: 50 to 60 pictures a second in play
-  with an avatar, about 10 to 30 with a webcam because hand and face tracking
-  share the processor.
+  with an avatar. With a camera it was 10 to 30 then, see below for now.
   Leave works 0.1 s after opening; the full set appears after about 4 s the
   first time and 1.3 s later on. A closed curtain covers that wait.
 
-Still needs a person: waving at a real webcam, and listening to the sounds.
+Still needs a person: listening to the sounds.
+
+## Camera first, 23 December 2026
+
+After Leave the game asks for your camera before it asks for a drawing
+(`src/casting.js`). Checked on this laptop with Edge and a painted camera, never
+with a real one:
+
+- The question appears within 0.02 s, and your live picture within 0.2 s of
+  allowing the camera. The hand and face models are ready about 3 s later.
+- `camera-check.js`: our 3D character waves, raises a hand and lowers it in front
+  of the painted camera. The real hand model sees all three. After the exit the
+  camera is off and the ending says so. Refused, missing, blocked before, no
+  picture, a late yes and an unplugged camera all end at the drawing or the
+  avatar. No picture is ever uploaded.
+- Speed with a camera at 1280x720: 46 to 57 pictures a second in every scene (it
+  was 23 to 30), because the models moved to a worker.
+- A quick wave is now seen in about 2 s, it was 4 s. The hand is searched for in
+  every picture instead of being followed from the one before.
+- A browser that cannot run the models in a worker watches the hand on the page.
+  A browser without WebGL shows the question and the game with flat pictures.
+- The main scenes of both games, from the lobby to the ending, were measured at 14
+  window sizes from 320x568 to 1920x950, with a camera and with a cartoon: no part
+  of the controls covers another one.
+
+Still needs a person: a real webcam, Safari, Firefox and an iPhone.

@@ -1,19 +1,19 @@
-import { chromium } from 'playwright';
+import { base,launch,paintCamera,drawInstead } from './painted-camera.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir,writeFile } from 'node:fs/promises';
-const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined),browser=await chromium.launch({...(channel?{channel}:{}),headless:true,args:process.platform==='win32'?['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']:[]}),a=await browser.newContext(),b=await browser.newContext(),one=await a.newPage(),two=await b.newPage(),errors=[],posts=[];
+const browser=await launch(),person=async()=>{const context=await browser.newContext();await paintCamera(context);return context;},a=await person(),b=await person(),one=await a.newPage(),two=await b.newPage(),errors=[],posts=[];
 for(const p of[one,two]){p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/api/rooms'))posts.push(r.postData()||'');});}
-const base=process.env.TEST_BASE||'http://127.0.0.1:3001',url=base+'/room/browser-'+randomUUID();
+const url=base+'/room/browser-'+randomUUID();
 async function phase(page,value){await page.waitForFunction(value=>document.body.dataset.phase===value,value,{timeout:150000});}
 try{
  await Promise.all([one.goto(url),two.goto(url)]);await Promise.all([one.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:30000}),two.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:30000})]);
  // One you per meeting: a second tab of somebody who is already here is turned away.
  const duplicate=await a.newPage();duplicate.on('pageerror',e=>errors.push(e.message));await duplicate.goto(url);await duplicate.getByText('One you per meeting.',{exact:true}).waitFor({timeout:30000});await duplicate.close();
- await one.getByRole('button',{name:'Leave meeting',exact:true}).click();await one.getByRole('button',{name:'Skip · make my avatar'}).click();for(const text of['Round','Fluffy','Glasses'])await one.getByRole('button',{name:text,exact:true}).click();
+ await one.getByRole('button',{name:'Leave meeting',exact:true}).click();await drawInstead(one);
  await Promise.all([phase(one,'wave'),phase(two,'wave')]);
  // A friend who opens the link now cannot join this goodbye, but keeps a place for the next one.
- const late=await(await browser.newContext()).newPage();late.on('pageerror',e=>errors.push(e.message));await late.goto(url);await late.getByText('They are still saying goodbye. You get the next one.').waitFor({timeout:30000});assert.equal(await late.locator('#buzzer button').isDisabled(),true);assert.equal(await late.evaluate(()=>document.body.dataset.phase),'lobby');
+ const late=await(await person()).newPage();late.on('pageerror',e=>errors.push(e.message));await late.goto(url);await late.getByText('They are still saying goodbye. You get the next one.').waitFor({timeout:30000});assert.equal(await late.locator('#buzzer button').isDisabled(),true);assert.equal(await late.evaluate(()=>document.body.dataset.phase),'lobby');
  await Promise.all([one.keyboard.press('w'),two.keyboard.press('w')]);
  // On a phone the button may never cover the card, and nothing may leave the screen.
  const desktop=one.viewportSize(),phones=async p=>{for(const[width,height]of[[320,568],[360,640],[375,553],[390,664],[412,732],[430,932]]){await p.setViewportSize({width,height});const r=await p.evaluate(async()=>{await Promise.all(document.querySelector('.desk').getAnimations({subtree:true}).filter(x=>x.effect.getComputedTiming().iterations!==Infinity).map(x=>x.finished.catch(()=>{})));const box=s=>document.querySelector(s).getBoundingClientRect(),card=box('#feature-card'),button=box('.buzzer');return{gap:button.top-card.bottom,low:innerHeight-button.bottom,sound:innerWidth-box('#sound-toggle').right,wide:button.width};});assert.ok(r.gap>=0&&r.low>=0&&r.sound>=0&&r.wide>=70,'Phone '+width+'x'+height+': '+JSON.stringify(r));}await p.setViewportSize(desktop);};
@@ -26,7 +26,7 @@ try{
  await two.reload();await phase(two,'complete');await two.waitForFunction(n=>document.querySelectorAll('#bulbs .bulb.is-lit').length>=n,before,{timeout:10000});await one.setViewportSize({width:390,height:844});assert.equal(await one.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  const download=two.waitForEvent('download');await two.getByRole('button',{name:'Download the room minutes'}).click();await download;
  await late.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:10000});assert.equal(await late.evaluate(()=>document.body.dataset.phase),'lobby','A new visitor must not land on an ending they did not play');
- await late.getByRole('button',{name:'Leave meeting',exact:true}).click();await late.locator('#draw-skip').click();for(const text of['Round','Fluffy','Glasses'])await late.getByRole('button',{name:text,exact:true}).click();await phase(late,'host');
+ await late.getByRole('button',{name:'Leave meeting',exact:true}).click();await drawInstead(late);await phase(late,'host');
  assert.deepEqual(await Promise.all([one,two].map(p=>p.evaluate(()=>document.body.dataset.phase))),['complete','complete'],'The next goodbye must not take the ending away from its readers');await late.close();
  // Closing the tab and opening the link again must never lock anyone out.
  await one.close();const again=await a.newPage();again.on('pageerror',e=>errors.push(e.message));await again.goto(url);await again.getByRole('button',{name:'Leave meeting',exact:true}).waitFor({timeout:30000});await again.close();

@@ -79,7 +79,7 @@ app.post('/api/meetings/:id/action',async(req,res)=>{
  }catch(e){console.error(e.message);res.status(503).json({error:'Could not send that action. Please try again.'});}
 });
 app.get('/vendor/vision.js',(_q,r)=>r.sendFile(resolve('node_modules/@mediapipe/tasks-vision/vision_bundle.mjs')));
-app.use('/vision',express.static(resolve('public/vision')));
+app.use('/vision',express.static(resolve('public/vision'),{maxAge:'1d'}));
 const root=existsSync('dist/index.html')&&!local?resolve('dist'):resolve('.');
 app.use('/src',express.static(resolve(root,'src')));
 app.get('/shared.js',(_q,r)=>r.sendFile(resolve(root,'shared.js')));

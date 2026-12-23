@@ -27,6 +27,12 @@ export function drawPortrait(ctx,portrait,w,h,variation='',wave=null,elapsed=0){
 export class Portrait{
  constructor(){try{this.value=JSON.parse(localStorage.getItem('goodbye-portrait'))||{avatar:{...AVATAR_DEFAULT}};}catch{this.value={avatar:{...AVATAR_DEFAULT}};}this.wave=[];this.samples=[];}
  save(){localStorage.setItem('goodbye-portrait',JSON.stringify(this.value));}
+ // On camera nobody draws, and the others in the room would all see the same
+ // stranger. So whoever has no face of their own yet draws lots for one.
+ lots(){
+  try{if(localStorage.getItem('goodbye-portrait'))return false;}catch{}
+  const any=()=>Math.floor(Math.random()*3);this.value={avatar:{shape:any(),hair:any(),accessory:any()}};this.save();return true;
+ }
  point(x,y,t=performance.now()){this.samples.push([Math.round(x*1000)/1000,Math.round(y*1000)/1000,t]);this.samples=this.samples.filter(p=>p[2]>t-2000).slice(-48);}
  captureWave(){if(this.samples.length>1){const start=this.samples[0][2];this.wave=this.samples.map(p=>[p[0],p[1],Math.round(p[2]-start)]);}return this.wave;}
  draw(canvas,id='you',tile={},peer=null){
@@ -34,15 +40,15 @@ export class Portrait{
   if(cfg.tokenOnly){this.pixel??=document.createElement('canvas');this.pixel.width=64;this.pixel.height=40;drawPortrait(this.pixel.getContext('2d'),peer?.portrait||this.value,64,40,cfg.variation,wave,(tile.frameToken||0)*125);ctx.imageSmoothingEnabled=false;ctx.drawImage(this.pixel,0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=true;}
   else drawPortrait(ctx,peer?.portrait||this.value,canvas.width,canvas.height,cfg.variation,wave,cfg.still?0:elapsed*(cfg.rate||1));
  }
- async edit(){
+ async edit(lead='You have five seconds. Nobody expects a likeness.'){
   if(this.editing)return this.editing;
   this.editing=new Promise(resolve=>{
-   const d=document.createElement('dialog');d.className='portrait-dialog';d.setAttribute('aria-labelledby','portrait-title');d.innerHTML='<h2 id="portrait-title">Draw your face</h2><p class="dialog-lead">You have five seconds. Nobody expects a likeness.</p><div class="canvas-frame"><canvas width="640" height="400" aria-label="Draw your face with mouse or touch"></canvas></div><div class="draw-tools"><div class="draw-colors" role="group" aria-label="Drawing colours">'+DRAW_COLORS.map((c,i)=>'<button data-color="'+i+'" style="--swatch:'+c+'" aria-label="Drawing colour '+(i+1)+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><p id="draw-time" role="status">5 seconds</p></div><div class="dialog-actions"><button id="draw-skip" class="key">Skip · make my avatar</button><button id="draw-done" class="key is-hot">That’s me</button></div>';
+   const d=document.createElement('dialog');d.className='portrait-dialog';d.setAttribute('aria-labelledby','portrait-title');d.innerHTML='<h2 id="portrait-title">Draw your face</h2><p class="dialog-lead">'+lead+'</p><div class="canvas-frame"><canvas width="640" height="400" aria-label="Draw your face with mouse or touch"></canvas></div><div class="draw-tools"><div class="draw-colors" role="group" aria-label="Drawing colours">'+DRAW_COLORS.map((c,i)=>'<button data-color="'+i+'" style="--swatch:'+c+'" aria-label="Drawing colour '+(i+1)+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><p id="draw-time" role="status">5 seconds</p></div><div class="dialog-actions"><button id="draw-skip" class="key">Skip · make my avatar</button><button id="draw-done" class="key is-hot">That’s me</button></div>';
    document.body.append(d);d.showModal();const c=d.querySelector('canvas'),ctx=c.getContext('2d');let strokes=[],stroke=null,color=0,remaining=5,finished=false,timer;
    const redraw=()=>drawPortrait(ctx,{strokes,avatar:this.value.avatar},640,400);redraw();
    const point=e=>{const r=c.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.x)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.y)/r.height))].map(n=>Math.round(n*1000)/1000);};
    c.onpointerdown=e=>{if(strokes.length>=24)return;c.setPointerCapture(e.pointerId);stroke={color,points:[point(e)]};strokes.push(stroke);redraw();};c.onpointermove=e=>{if(stroke&&stroke.points.length<48){stroke.points.push(point(e));redraw();}};c.onpointerup=c.onpointercancel=()=>{stroke=null;};d.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{color=Number(b.dataset.color);d.querySelectorAll('[data-color]').forEach(o=>o.setAttribute('aria-pressed',String(o===b)));});
-   const done=()=>{if(finished)return;finished=true;clearInterval(timer);this.save();d.close();d.remove();this.editing=null;resolve(this.value);};
+   const done=this.doneNow=()=>{if(finished)return;finished=true;this.doneNow=null;clearInterval(timer);if(strokes.some(s=>s.points.length>1)&&!d.classList.contains('avatar-picker'))this.value={strokes};this.save();d.close();d.remove();this.editing=null;resolve(this.value);};
    const avatar=()=>{
     clearInterval(timer);let step=0,a={...AVATAR_DEFAULT};
     d.classList.add('avatar-picker');
@@ -58,7 +64,7 @@ export class Portrait{
      d.querySelector('[data-choice]').focus({preventScroll:true});
     };show();
    };
-   const finish=()=>{if(strokes.some(s=>s.points.length>1)){this.value={strokes};done();}else avatar();};
+   const finish=()=>{if(strokes.some(s=>s.points.length>1))done();else avatar();};
    timer=setInterval(()=>{remaining--;d.querySelector('#draw-time').textContent=remaining+(remaining===1?' second':' seconds');if(!remaining)finish();},1000);d.querySelector('#draw-done').onclick=finish;d.querySelector('#draw-skip').onclick=avatar;d.oncancel=e=>{e.preventDefault();avatar();};
   });return this.editing;
  }

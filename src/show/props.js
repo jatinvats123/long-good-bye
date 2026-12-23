@@ -148,7 +148,15 @@ export function television(canvas,{leg=2.6}={}){
  for(let i=0;i<2;i++){const k=add(g,new THREE.CylinderGeometry(.19,.22,.22,24),brass());k.rotation.x=PI/2;k.position.set(1.76,.95-i*.62,1.08);}
  const slots=[];for(let i=0;i<5;i++){const b=roundedBox(.46,.055,.04,.02,.01);b.translate(1.76,-.35-i*.16,1.02);slots.push(b);}add(g,merge(slots),plain('bezel',{}),{cast:false});
  for(const q of[-1,1]){add(g,tube([[q*.12,1.7,-.2],[q*1.25,3.0,-.3]],.032,{segments:6,sides:6}),brass());add(g,ball([q*1.25,3.0,-.3],.085,10),brass());}
- const stand=add(g,new THREE.CylinderGeometry(.18,.24,leg,16),brass());stand.position.y=-1.7-leg/2;const foot=add(g,new THREE.CylinderGeometry(1.25,1.35,.18,40),brass());foot.position.y=-1.65-leg;return{group:g,texture:t};
+ const stand=add(g,new THREE.CylinderGeometry(.18,.24,leg,16),brass());stand.position.y=-1.7-leg/2;const foot=add(g,new THREE.CylinderGeometry(1.25,1.35,.18,40),brass());foot.position.y=-1.65-leg;return{group:g,texture:t,screen:m};
+}
+// Its one arm: fixed at the shoulder, waving from the elbow.
+export function televisionArm(){
+ const blue=lacquer('tvSleeve','#2f74dc'),mesh=geometry=>{const m=new THREE.Mesh(geometry,blue);m.castShadow=true;return m;};
+ const upper=mesh(tube([[-1.3,.10,0],[-.55,-.16,.02],[0,0,0]],.25,{segments:16,sides:14})),arm=new THREE.Group();
+ const sleeve=mesh(tube([[0,0,0],[.05,.55,.02],[0,1.12,0]],.25,{segments:16,sides:14})),cuff=mesh(new THREE.TorusGeometry(.23,.09,10,24)),hand=looseHand();
+ cuff.rotation.x=Math.PI/2;cuff.position.y=1.16;hand.rotation.z=Math.PI;hand.scale.setScalar(1.25);hand.position.y=1.22;
+ arm.add(sleeve,cuff,hand);upper.position.set(2.72,-.72,.3);arm.position.copy(upper.position);return{upper,arm};
 }
 // The agenda on paper: one sheet per item, dealt from the bottom up.
 export function paperPile(sheets){

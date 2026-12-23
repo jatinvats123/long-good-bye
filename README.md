@@ -24,9 +24,11 @@ The default URL finds you a public lobby, titled “Standup HH:00 UTC”, with r
 
 ## Personal moments and shared rooms
 
+- Right after Leave, the game asks for your camera: “Twelve televisions want your face.” Saying no, having no camera, or a camera that does not answer all lead to the drawing instead. A device without a camera, or a browser that blocked it before, is never asked. The camera switches off when you have left; the ending shows reruns.
+- The hand and face models run in a Web Worker (`src/eyes-worker.js`), so looking for your wave does not hold up the picture. No video leaves the device.
 - Camera capture uses a rolling 20-second, 8 fps, 320 × 200 buffer in memory from the host scene. FaceLandmarker scores half-blinks and jaw opening for the awkward still; mouth, looking-away, idle and motion scores select other moments. Insufficient camera movement cannot manufacture new performances. A missing face model falls back to actual motion frames and says so.
-- `shared.js` defines copy media behavior; `src/media.js` renders local moments. Frozen holds the selected still, muted stays silent, enthusiast runs the wave at 2×, phone crops sideways, and the old laptop follows the original by four seconds. Wi-Fi accepts only Inngest frame tokens; its 1-second throttle uses the scheduler’s supported granularity. Echo’s debouncer releases a one-second local clip repeated three times.
-- Camera off: after Leave, draw with mouse or touch for five seconds, or choose face, hair and accessory in three clicks. Copies transform that drawing and replay the coordinate-only wave. Real photo-strip frames stay in browser session storage; recordings stay in memory. Closing the tab releases them.
+- `shared.js` defines copy media behavior; `src/camera.js` renders local moments. Frozen holds the selected still, muted stays silent, enthusiast runs the wave at 2×, phone crops sideways, and the old laptop follows the original by four seconds. Wi-Fi accepts only Inngest frame tokens; its 1-second throttle uses the scheduler’s supported granularity. Echo’s debouncer releases a one-second local clip repeated three times.
+- Camera off: draw with mouse or touch for five seconds, or choose face, hair and accessory in three clicks. Copies transform that drawing and replay the coordinate-only wave. Real photo-strip frames stay in browser session storage; recordings stay in memory. Closing the tab releases them.
 - Ten copies say goodbye in a real recorded human voice, one after another, with their words on their own television. Leave or Wave unlocks sound, and a mute toggle is always visible.
 - Optional **Record my bye** requests microphone access for at most three seconds and replaces those lines with your own bye. Web Audio then applies each copy’s delay, playback rate and detune, and long goodbyes layer quiet loops under “Your exit is important to us.” A voice file that cannot load stays silent, with its words still on screen.
 - Room admission is throttled by room. Visitors get server-generated kind names. A tab nobody looks at gives up its place, so nobody waits for its wave, and takes it back when you return. One Leave checkpoints the roster and fans out one run per person, waits for individual debounced waves, invokes unmute, releases a priority speaking queue with three slots per room, and writes fixed “Bye!” messages in real batches.
@@ -157,13 +159,16 @@ npm run build
 node scripts/api-check.js --normal
 node scripts/browser-check.js
 node scripts/camera-check.js
+node scripts/media-check.js
+node scripts/rooms-browser-check.js
+node scripts/plain-link-check.js
 node --env-file=.env scripts/cloud-check.js
 node --env-file=.env scripts/cloud-check.js --normal
 ```
 
 API and browser checks require the dev app running. Cloud check requires the Cloud worker running. Windows browser tests use installed Edge. Set BROWSER_CHANNEL for another installed channel or use Playwright Chromium on other platforms.
 
-The API test checks concurrency, copy checkpoints, retry recovery, no-wave timeout, actual scheduler cancellation, deferred outcome attribution, calendar contents and normal duration. Browser tests cover live UI, sabotage, W/H, keyboard mic hunt, refresh, downloads, phone cameo, mobile autoplay and no media uploads. Camera tests use synthetic video. Real-person hand calibration still needs a manual check.
+The API test checks concurrency, copy checkpoints, retry recovery, no-wave timeout, actual scheduler cancellation, deferred outcome attribution, calendar contents and normal duration. Browser tests cover live UI, sabotage, W/H, keyboard mic hunt, refresh, downloads, phone cameo, mobile autoplay and no media uploads. No check opens a real camera: `scripts/painted-camera.js` paints this game's own 3D character on a canvas and hands it to the page as a webcam. The real hand model has to recognise its wave, its raised hand and its lowered hand. A real person's hand still needs a manual check.
 
 Screenshots and verification data are in ignored test-results. Current observed results are in VERIFICATION.md.
 

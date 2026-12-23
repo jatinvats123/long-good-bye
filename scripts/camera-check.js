@@ -1,26 +1,67 @@
+// The camera way out of a meeting: say yes, wave, change your mind, leave. Our 3D
+// character does it in front of a painted camera, and the real hand model has to
+// see it. Then every way in which a camera can fail. `show` or `failures` runs
+// only that half.
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
-import { openWithCamera } from './synthetic-camera.js';
-const errors=[];const posts=[];
-const {browser,page,deviceDeaths}=await openWithCamera({context:{permissions:['camera'],viewport:{width:1280,height:900}},watch:page=>{
- page.on('pageerror',e=>errors.push(e.message));
- page.on('request',r=>{if(r.method()==='POST')posts.push({url:r.url(),bytes:(r.postData()||'').length});});
-}});
+import { mkdir,writeFile } from 'node:fs/promises';
+import { base,launch,paintCamera } from './painted-camera.js';
+const browser=await launch(),errors=[],posts=[],run=Date.now().toString(36);
+await mkdir('test-results',{recursive:true});
+async function visitor(name,answer,where='/room/camera-'+name+'-'+run){
+ const context=await browser.newContext({viewport:{width:1280,height:720}}),page=await context.newPage();
+ page.on('pageerror',e=>errors.push(name+': '+e.message));page.on('request',r=>{if(r.method()==='POST')posts.push(r.postData()||'');});
+ await paintCamera(context,answer);await page.goto(base+where);await page.getByRole('button',{name:'Leave meeting',exact:true}).click({timeout:30000});return page;
+}
+const phase=(p,value,timeout=45000)=>p.waitForFunction(v=>document.body.dataset.phase===v,value,{timeout});
+const camera=p=>p.evaluate(()=>({asked:testCamera.asked,live:testCamera.live,on:document.body.classList.contains('camera-active')}));
+const hand=(p,how)=>p.evaluate(how=>{testCamera.hand=how;},how),drawing=p=>p.getByRole('heading',{name:'Draw your face'}).waitFor({timeout:12000});
+const lead=p=>p.locator('dialog[open] .dialog-lead').innerText();
+
+// Nobody touches the keyboard or the mouse between saying yes and the ending.
+async function wholeShow(){
+ const p=await visitor('show','yes'),actions=[];p.on('request',r=>{if(r.url().endsWith('/action'))actions.push(JSON.parse(r.postData()).action);});
+ await p.getByText('Cameras on, please',{exact:true}).waitFor();await p.screenshot({path:'test-results/camera-question.png'});
+ await p.locator('#casting-camera').click();await p.getByText('There you are',{exact:true}).waitFor();await p.waitForTimeout(400);await p.screenshot({path:'test-results/camera-live.png'});
+ await p.locator('.casting').waitFor({state:'detached'});assert.equal(await p.locator('#portrait-title').count(),0,'Nobody on camera has to draw');
+ await p.waitForFunction(()=>document.querySelector('#camera-source').dataset.sees==='hand face',{},{timeout:30000});
+ await phase(p,'wave');assert.match(await p.locator('#room-prompt').innerText(),/Wave an open hand at your camera/);await hand(p,'wave');
+ await phase(p,'goodbyes',16000);assert.ok(actions.includes('wave'),'The wave was seen by the hand model');await hand(p,'down');await p.waitForTimeout(3000);await p.screenshot({path:'test-results/camera-goodbyes.png'});
+ await phase(p,'countdown');await p.waitForTimeout(700);await hand(p,'up');await phase(p,'spotlight',9000);assert.ok(actions.includes('raise'),'A raised hand stops everybody');
+ await p.waitForTimeout(1500);await hand(p,'down');await phase(p,'complete',30000);assert.ok(actions.includes('decline'),'Lowering it gives the floor back');
+ assert.deepEqual(await camera(p),{asked:1,live:false,on:false},'The camera is off once you have left');await p.getByText('Camera off. These are reruns.').waitFor();
+ await p.waitForFunction(()=>document.querySelectorAll('.is-recap .recap-plate').length===12,{},{timeout:20000});await p.waitForTimeout(2000);await p.screenshot({path:'test-results/camera-recap.png'});
+ const strip=p.waitForEvent('download');await p.getByRole('button',{name:'Download your photo strip'}).click();await strip;
+ // The next goodbye asks again.
+ await p.locator('#room-again').click();await p.locator('#room-leave:not(:disabled)').click({timeout:30000});await p.getByText('Cameras on, please',{exact:true}).waitFor();
+}
+async function refused(){
+ const p=await visitor('refused','no','/?private=1');await p.locator('#casting-camera').click();await drawing(p);assert.match(await lead(p),/^No camera, no problem\./);assert.equal((await camera(p)).on,false);
+}
+async function nothingToAsk(answer){
+ const p=await visitor(answer,answer);await drawing(p);assert.deepEqual(await camera(p),{asked:0,live:false,on:false},'Without a camera there is no question');
+}
+// Allowed, but another program holds it: no black picture, and no endless wait.
+async function dead(){
+ const p=await visitor('dead','dead');await p.locator('#casting-camera').click();await drawing(p);assert.match(await lead(p),/^Your camera did not answer\./);assert.equal((await camera(p)).live,false);
+}
+async function changedMind(){
+ const p=await visitor('late','ask');await p.locator('#casting-camera').click();await p.getByText('Press Allow',{exact:true}).waitFor();await p.locator('#casting-draw').click();await drawing(p);
+ await p.evaluate(()=>testCamera.allow());await p.waitForTimeout(1200);assert.deepEqual(await camera(p),{asked:1,live:false,on:false},'A yes that comes after "draw" does not switch the camera on');
+}
+async function unplugged(){
+ const p=await visitor('cable','yes');await p.locator('#casting-camera').click();await p.locator('.casting').waitFor({state:'detached',timeout:12000});assert.equal((await camera(p)).on,true);
+ await p.evaluate(()=>testCamera.unplug());await p.getByText('Your camera stopped. Your avatar is taking over.').waitFor();assert.equal((await camera(p)).on,false);assert.equal(await p.locator('#camera-source').evaluate(v=>v.srcObject),null);
+}
+// Three visitors at a time, and everybody goes home before the next ones come.
+const goHome=()=>Promise.all(browser.contexts().map(c=>c.close()));
 try{
- assert.ok((await page.locator('#mode-label').textContent()).startsWith('Camera on'));
- const status=await page.locator('#error').textContent();
- assert.ok(status.includes('Camera ready.'),'The local hand model must initialize. Got '+status);
- const video=await page.locator('#camera-source').evaluate(v=>({width:v.videoWidth,tracks:v.srcObject?.getTracks().length}));
- assert.ok(video.width>0);assert.equal(video.tracks,1);
- await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/08-camera.png',fullPage:true});
- await page.getByRole('button',{name:'Camera on',exact:true}).click();
- assert.equal(await page.locator('#camera-source').evaluate(v=>v.srcObject),null);
- assert.deepEqual(posts,[],'Enabling the camera must not upload video');
- assert.deepEqual(errors,[]);
- await page.addInitScript(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError');};});
- await page.reload({waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'Use my camera'}).click();
- await page.getByText('Camera declined. Your drawing will take the call.').waitFor();
- assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('camera-active')),false);
- console.log(JSON.stringify({ok:true,localModelInitialized:true,syntheticCamera:true,cameraReleased:true,videoUploads:posts.length,denialFallback:true,recoveredFromDeadCamera:deviceDeaths,errors}));
+ const half=process.argv[2],result={ok:true};
+ if(half!=='failures'){await wholeShow();await goHome();Object.assign(result,{askedAfterLeave:true,waveRaiseLowerSeenByHandModel:true,offAtTheEnding:true});}
+ if(half!=='show'){
+  await Promise.all([refused(),nothingToAsk('none'),nothingToAsk('never')]);await goHome();await Promise.all([dead(),changedMind(),unplugged()]);
+  Object.assign(result,{refused:true,noCamera:true,blockedBefore:true,noPicture:true,lateYes:true,unplugged:true});
+ }
+ assert.ok(posts.every(body=>body.length<4000&&!/base64|image\/|video\//.test(body)),'No picture ever leaves the page');assert.deepEqual(errors,[]);
+ Object.assign(result,{mediaUploads:0,errors});await writeFile('test-results/camera-check'+(half?'-'+half:'')+'.json',JSON.stringify(result,null,2));
+ console.log('Camera check passed. '+JSON.stringify(result));
 }finally{await browser.close();}

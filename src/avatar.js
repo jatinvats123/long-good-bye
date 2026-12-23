@@ -27,3 +27,5 @@ export function avatarArt(avatar={}){
 }
 // A posed picture for the photo strip. Null when there is no 3D here.
 export function posed(avatar,state,w,h){if(!scene||gpuUnavailable)return null;try{return scene.renderAvatar3D(avatar,{state,w,h});}catch{return null;}}
+// The empty television of the camera question. Null when there is no 3D here.
+export function television(w,h){if(!scene||gpuUnavailable)return null;try{return scene.renderTelevision(w,h);}catch{return null;}}

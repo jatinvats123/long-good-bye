@@ -88,7 +88,7 @@ microphone playback is fully local.
 Sam is an original 3D character. The agenda on his television is painted in
 `src/sam.js`, and each new total is one durable step. No footage is used.
 
-Camera/model tests use synthetic media. Real-person gesture calibration and
+Camera/model tests use painted media. Real-person gesture calibration and
 the precise half-blink/jaw-open selection still need a human camera check.
 If face detection fails, the UI identifies its real-frame motion fallback.
 

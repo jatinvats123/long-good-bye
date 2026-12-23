@@ -3,8 +3,7 @@ import { Character,SWEATERS } from './character.js';
 import { studioEnvironment } from './light.js';
 import { damp,clamp,mix,smooth,rounded,merge,ball,tube } from './geo.js';
 import { clock,pixel } from './bulbs.js';
-import { looseHand } from './character.js';
-import { sunburst,floor,arches,platform,Booth,BOX,cover,curtain,pelmet,sign,digits,ring,podium,television,paperPile,sandwich,handset,wifi,chair,ice,calendar,exitSign,beam,confetti,lacquer,brass } from './props.js';
+import { sunburst,floor,arches,platform,Booth,BOX,cover,curtain,pelmet,sign,digits,ring,podium,television,televisionArm,paperPile,sandwich,handset,wifi,chair,ice,calendar,exitSign,beam,confetti,lacquer,brass } from './props.js';
 
 // The whole show happens on one real 3D stage. Scenes only describe where the
 // camera stands, what is lit and which scenery is on. Nothing here decides
@@ -19,7 +18,7 @@ export const SHOTS={
  countdown:{...base,at:[0,8.15,0],tallAt:[0,7.7,0],size:[31.6,14.6],tall:[11.6,16.6],pelmet:0,sun:.85,ring:1,house:1},
  spotlight:{...base,back:1,pelmet:1,at:[0,6.3,2],size:[16.5,12.2],tall:[10.4,12.4],sun:.1,key:.28,env:.14,spot:1.05,house:0,audience:1,boxes:0},
  leaving:{...base,back:1,pelmet:1,at:[0,7.0,2],size:[16.5,13.2],tall:[10,14],sun:.1,key:.4,env:.18,spot:.85,house:0,exit:1,boxes:0},
- complete:{...base,at:[0,8.2,0],size:[17.2,17.6],tall:[13.2,16.8],finale:1,prize:1,house:.8},
+ complete:{...base,at:[0,8.2,0],size:[17.2,17.6],tall:[13.2,16.8],finale:1,prize:1,house:.8,read:{unit:18,width:15.4,top:15.9}},
  recap:{...base,at:[0,7.5,0],tallAt:[0,9.7,0],size:[20.7,13.0],tall:[15.5,17.2],layout:'wall',pelmet:0,you:0,sun:.8,key:2.5,env:.7,house:.6,floor:.7},
  alone:{...base,at:[0,7.6,0],size:[26,13],tall:[12,13.5],sun:0,key:.55,env:.2,spot:.8,house:0,floor:.5},
  expired:{...base,at:[0,7.6,0],size:[26,13],tall:[12,13.5],sun:.05,key:.7,env:.24,spot:.7,house:0,floor:.6}
@@ -76,9 +75,7 @@ export class Show{
   const key=canvas?canvas:JSON.stringify(avatar);
   if(this.youKey!==key){this.youKey=key;this.youSpot.clear();this.me=null;this.meTv=null;
    if(canvas){this.meTv=television(canvas);this.meTv.group.scale.setScalar(.92);this.meTv.group.position.set(.05,-.22,.62);this.meTv.group.children.slice(-2).forEach(c=>c.visible=false);this.youSpot.add(this.meTv.group);
-    // Its one arm: fixed at the shoulder, waving from the elbow.
-    const blue=lacquer('tvSleeve','#2f74dc'),upper=new THREE.Mesh(tube([[-1.3,.10,0],[-.55,-.16,.02],[0,0,0]],.25,{segments:16,sides:14}),blue),arm=this.meTv.arm=new THREE.Group(),sleeve=new THREE.Mesh(tube([[0,0,0],[.05,.55,.02],[0,1.12,0]],.25,{segments:16,sides:14}),blue),cuff=new THREE.Mesh(new THREE.TorusGeometry(.23,.09,10,24),blue),hand=looseHand();
-    for(const m of[upper,sleeve,cuff])m.castShadow=true;cuff.rotation.x=Math.PI/2;cuff.position.y=1.16;hand.rotation.z=Math.PI;hand.scale.setScalar(1.25);hand.position.y=1.22;arm.add(sleeve,cuff,hand);upper.position.set(2.72,-.72,.3);arm.position.copy(upper.position);this.youSpot.add(upper,arm);}
+    const{upper,arm}=televisionArm();this.meTv.arm=arm;this.youSpot.add(upper,arm);}
    else{this.me=this.character({avatar,role:'you'});this.me.reach=1;this.youSpot.add(this.me.group);}
    this.compile();}
  }
@@ -170,7 +167,12 @@ export class Show{
  }
  fly(g,v,y,covered){g.visible=v>.01&&!covered;const e=1-(1-v)**3;g.position.y=mix(y+15,y,e);if(!this.reduced)g.rotation.z=Math.sin(this.time*1.1)*.006+(1-e)*.05;}
  move(s,dt){
-  const safe=this.safe||{x:0,y:0,width:this.w,height:this.h},aspect=safe.width/Math.max(1,safe.height),tall=aspect<1.12,size=tall?s.tall:s.size,at=tall&&s.tallAt||s.at,tan=Math.tan(this.camera.fov*Math.PI/360);
+  const safe=this.safe||{x:0,y:0,width:this.w,height:this.h},aspect=safe.width/Math.max(1,safe.height),tall=aspect<1.12,tan=Math.tan(this.camera.fov*Math.PI/360);let size=tall?s.tall:s.size,at=tall&&s.tallAt||s.at;
+  // The joke on the sign has to be readable. In the small picture above a phone's
+  // controls the camera comes closer, with the sign at the top.
+  const unit=s.read&&Math.min(s.read.unit,safe.width/s.read.width),close=Boolean(unit)&&Math.min(safe.width/size[0],safe.height/size[1])<unit;
+  if(close){size=[safe.width/unit,safe.height/unit];at=[at[0],s.read.top-size[1]/2,at[2]];}
+  this.near=this.cut?Number(close):damp(this.near||0,Number(close),3.1,dt);
   const d=Math.max(size[1]/2/tan*(this.h/safe.height),size[0]/2/(tan*this.camera.aspect)*(this.w/safe.width));
   if(!this.reduced){this.parallax=[damp(this.parallax[0],this.pointer[0],3,dt),damp(this.parallax[1],this.pointer[1],3,dt)];}
   const wall=s.layout==='wall',px=this.parallax[0]*(wall?.9:1.5),py=this.parallax[1]*(wall?.35:.6),eye=new THREE.Vector3(at[0]+px,at[1]+d*s.tilt+py,at[2]+d*Math.cos(s.tilt)),look=new THREE.Vector3(at[0]+px*.10,at[1],at[2]);
@@ -180,14 +182,14 @@ export class Show{
   this.camera.position.copy(this.eye);this.camera.lookAt(this.look);this.camera.setViewOffset(this.w,this.h,this.off[0],this.off[1],this.w,this.h);this.camera.updateMatrixWorld();
   // The swagged pelmet frames the top of the picture in every wide shot.
   const zp=8.6,dist=this.eye.z-zp,half=dist*tan,top=this.eye.y+(this.look.y-this.eye.y)*(dist/Math.max(1,this.eye.z-this.look.z)),scale=half*2/45,shift=(this.h/2-this.off[1]-(this.top||0))/(this.h/2),y=top+half*(((this.h/2-(this.top||0))+this.off[1]*-1)/(this.h/2));
-  this.pelmet.position.set(this.eye.x-(this.off[0])/(this.w/2)*half*this.camera.aspect*-1,y+(1-clamp(this.p.pelmet))*4*scale,zp);this.pelmet.scale.setScalar(scale);this.pelmet.visible=this.p.pelmet>.02;
+  const shown=clamp(this.p.pelmet)*(1-this.near);this.pelmet.position.set(this.eye.x-(this.off[0])/(this.w/2)*half*this.camera.aspect*-1,y+(1-shown)*4*scale,zp);this.pelmet.scale.setScalar(scale);this.pelmet.visible=shown>.02;
  }
  // Beside the podium, whoever talks comes forward until the whole television
  // is in the picture.
  lean(to){
   const safe=this.safe;to.z+=2.6;to.turn*=.35;if(!safe)return;
   // Close enough to be read, even in the small picture above a phone's controls.
-  const width=clamp(safe.width*.3,122,190);to.z=Math.max(to.z,this.camera.position.z-BOX.w*this.h/(2*Math.tan(this.camera.fov*Math.PI/360)*width));
+  const width=Math.min(clamp(safe.width*.3,122,190),safe.height*.66);to.z=Math.max(to.z,this.camera.position.z-BOX.w*this.h/(2*Math.tan(this.camera.fov*Math.PI/360)*width));
   const v=this.v??=new THREE.Vector3(),at=(x,y)=>{v.set(x,y,to.z+.6).project(this.camera);return[(v.x*.5+.5)*this.w,(-v.y*.5+.5)*this.h];};
   const zero=at(0,to.y)[0],unit=at(1,to.y)[0]-zero,side=Math.sign(to.x),edge=side>0?safe.x+safe.width-8:safe.x+8,limit=(edge-zero)/unit-side*(BOX.w/2+.12);
   to.x=side>0?Math.min(to.x,limit):Math.max(to.x,limit);

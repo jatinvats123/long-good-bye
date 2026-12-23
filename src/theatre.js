@@ -38,7 +38,7 @@ export class Theatre{
  // recap: the ending shows all twelve features. dark: boxes whose feature never ran.
  // people: real visitors by box, public lobby only. floor: whoever holds it.
  update(next){Object.assign(this,next);this.apply();}
- local(){return this.camera.active||Boolean(this.camera.portrait.value?.strokes?.length);}
+ local(){return this.camera.onAir||Boolean(this.camera.portrait.value?.strokes?.length);}
  apply(cut=false){
   const s=this.show;if(!s)return;const portrait=this.camera.portrait.value;
   s.go(this.recap&&this.phase==='complete'?'recap':SCENE[this.phase]||'lobby',{cut});s.reduced=reduced.matches;
@@ -70,7 +70,7 @@ export class Theatre{
   // Local video and drawings: refresh a few boxes per frame, never all twelve.
   const seated=this.people&&this.phase==='lobby';
   if(seated){if(this.turn%30===0)this.people.slice(0,12).forEach(p=>p?.portrait?.strokes?.length&&paintPerson?.(this.screen(p.id),p.portrait));}
-  if(this.local())for(let k=0;k<3;k++){const i=(this.turn*3+k)%12,id=ORDER[i];if(seated&&this.people[i])continue;this.camera.draw(this.screen(id),Math.max(0,i-1),id==='you',t[id],id);}
+  if(this.local())for(let k=0;k<3;k++){const i=(this.turn*3+k)%12,id=ORDER[i];if(seated&&this.people[i])continue;this.camera.draw(this.screen(id),Math.max(0,i-1),id==='you',t[id],id);if(this.recap)this.lift(this.screen(id));}
   this.turn=(this.turn||0)+1;
   if(this.deadline){s.count=Math.max(0,(this.deadline-Date.now())/1000);this.total=Math.max(this.total||0,s.count);s.left=s.count/this.total;}else this.total=0;
   const hunt=this.phase==='mic-hunt';
@@ -82,6 +82,8 @@ export class Theatre{
   });
   s.frame(ms/1000);if(calm===1)s.tune(ms);this.place();
  }
+ // The ending has tall name plates. Move the faces up, so nobody loses a mouth.
+ lift(c){c.getContext('2d').drawImage(c,c.width/12,c.height/6,c.width*5/6,c.height*5/6,0,0,c.width,c.height);}
  mirrorNeeded(){return this.local()&&!this.floor;}
  // Pin each HTML name plate onto its 3D box, corner by corner.
  place(){

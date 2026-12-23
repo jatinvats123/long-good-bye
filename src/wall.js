@@ -31,4 +31,6 @@ export function spoken(lines){
  }
 }
 export const madeFor=()=>'<p class="fine made-for">Made for <a href="'+CONTEST.url+'" target="_blank" rel="noopener">'+CONTEST.name+'</a></p>';
+// At the ending your face is still on every television, so say why.
+export const offAir=camera=>camera.rerun?'<p class="fine off-air">Camera off. These are reruns.</p>':'';
 export const alone=(name='You')=>'<div class="flat-you">'+mediaFrame(name)+'<span>'+esc(name)+'</span></div>';

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Character,SWEATERS } from './character.js';
 import { studioEnvironment } from './light.js';
 import { lettering } from './letters.js';
-import { lacquer,brass } from './props.js';
+import { lacquer,brass,television,televisionArm } from './props.js';
 import { canvasTexture } from './geo.js';
 
 // Small transparent pictures for places that are not the stage: the avatar
@@ -18,6 +18,20 @@ function snap(object,w,h,pose){
 }
 export function renderAvatar3D(avatar,{state={mouth:'laugh'},role='you',w=640,h=400}={}){
  const c=new Character(avatar,{sweater:SWEATERS[role]||SWEATERS.you,role:role==='boss'?'boss':''});c.reach=1;c.set(state);for(let i=0;i<20;i++)c.pose(.4+i*.02,.06);c.group.rotation.y=-.16;return snap(c.group,w,h,cam=>{cam.position.set(0,.2,10.1);cam.lookAt(0,-.28,0);});
+}
+// The television you appear on, from the front, with a hole for its screen: the
+// page paints your picture behind it. The forearm comes separately, so it waves.
+let set=null;
+export function renderTelevision(w,h){
+ if(set)return set;
+ const{group,screen}=television(document.createElement('canvas')),{upper,arm}=televisionArm(),front=new THREE.Group();
+ group.children.slice(-2).forEach(c=>c.visible=false);screen.material=new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:0,blending:THREE.NoBlending});
+ group.scale.setScalar(.92);group.position.set(.05,-.22,.62);front.add(group,upper);
+ const pose=cam=>{cam.fov=24;cam.position.set(.42,.12,11.2);cam.lookAt(.42,.12,0);};
+ const picture=snap(front,w,h,pose),forearm=snap(arm,w,h,pose);
+ const at=v=>{v.project(camera);return[(v.x*.5+.5)*w,(-v.y*.5+.5)*h];};front.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(screen),[x,y]=at(new THREE.Vector3(box.min.x,box.max.y,box.max.z)),[right,bottom]=at(new THREE.Vector3(box.max.x,box.min.y,box.max.z));
+ return set={front:picture,arm:forearm,elbow:at(arm.position.clone()),hole:[x-2,y-2,right-x+4,bottom-y+4]};
 }
 function buzzer(lines,locked){
  const g=new THREE.Group(),add=(geometry,material,parent=g)=>{const m=new THREE.Mesh(geometry,material);m.castShadow=m.receiveShadow=true;parent.add(m);return m;};

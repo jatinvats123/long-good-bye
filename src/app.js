@@ -1,5 +1,6 @@
 import { PARTICIPANTS, PRIMITIVES, TERMINAL, samBeat } from '/shared.js';
-import { Camera, Sound } from './media.js';
+import { Camera } from './camera.js';
+import { Sound } from './media.js';
 import { Features } from './features.js';
 import { Live } from './live.js';
 import { Room } from './rooms.js';
@@ -8,13 +9,13 @@ import { Theatre } from './theatre.js';
 import { Buzzer } from './buzzer.js';
 import { drawPortrait } from './portrait.js';
 import { icon } from './icons.js';
-import { esc,wall,wings,alone,madeFor } from './wall.js';
+import { esc,wall,wings,alone,madeFor,offAir } from './wall.js';
 import { Lights,featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s),stage=$('#stage'),panel=$('#panel'),controls=$('#controls');
 let state=null,session=null,phase='lobby',busy=false,lastSpeaking=null,joined=new Set(),restore=false,waveSent=false;
 const sound=new Sound(),sam=new Sam();let privateLive=null,heartbeatTimer=null;
 Buzzer.sound=sound;
-const camera=new Camera($('#camera-source'),action=>sendAction(action),msg=>{setError(msg,false);updateCameraUI();if(room.active&&!camera.active)room.refresh();});
+const camera=new Camera($('#camera-source'),action=>sendAction(action),message=>{if(message)setError(message,false);updateCameraUI();if(room.active)room.render();});
 const theatre=new Theatre({camera,sam});
 // Mouths follow the recorded voices, unless the copies are using your own bye.
 theatre.voice=id=>sound.bye?undefined:sound.lines.mouth(id);
@@ -24,7 +25,7 @@ const lights=new Lights({onRecap:()=>{
  if(room.active)room.render();else setScene(phase,live(state));
  stage.innerHTML=lights.wall();const head=$('#ending-head');if(head)head.outerHTML=lights.head('');panel.scrollTop=0;
 }});
-const room=new Room({camera,sound,sam,theatre,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
+const room=new Room({camera,sound,sam,theatre,lights,error:setError,record:recordBye,scene:setScene,say:setCaption,waveHow:()=>waveHow(),privateMeeting:()=>location.assign('/?private=1'),onState:s=>{
  phase=room.looking(s);lights.watch({game:s.round?.id||s.code,trace:s.round?s.trace:[],since:s.startedAt||0,state:s,room:true});state={...s,id:s.code,trace:s.trace.map(t=>({...t,primitives:[t.primitive]}))};updateDetails();
 }});
 
@@ -45,18 +46,19 @@ function setCaption(text,who=''){const c=$('#caption');if(c.textContent!==text)c
 function connection(text){const live=text.startsWith('Connected');$('#connection').textContent=live?'Connected to Inngest Realtime':text;$('#connection').classList.toggle('is-live',live);}
 const people=n=>n+(n===1?' person':' people');
 
-function cameraKey(){return '<button id="camera-toggle" class="key" aria-pressed="'+camera.active+'">'+icon(camera.active?'camera':'camera')+'<span>'+(camera.active?'Camera on':'Use my camera')+'</span></button>';}
-const waveHow=()=>camera.active?'Wave an open hand at your camera.':matchMedia('(hover: none)').matches?'Swipe from side to side, or hit the buzzer.':'Shake your cursor from side to side, or hit the buzzer.';
+function cameraKey(){return '<button id="camera-toggle" class="key" aria-pressed="'+camera.active+'">'+icon('camera')+'<span>'+(camera.active?'Camera on':'Use my camera')+'</span></button>';}
+// The camera only counts once somebody is looking through it.
+const waveHow=()=>camera.eyes?.sees.hand?'Wave an open hand at your camera, or hit the buzzer.':matchMedia('(hover: none)').matches?'Swipe from side to side, or hit the buzzer.':'Shake your cursor from side to side, or hit the buzzer.';
 function updateCameraUI(){
  if($('#wave-how')&&!waveSent)$('#wave-how').textContent=waveHow();
  document.body.classList.toggle('camera-active',camera.active);
- const label=$('#mode-label');if(label)label.textContent=camera.active?'Camera on. Video stays on this device.':'Camera and mic are optional.';
+ const label=$('#mode-label');if(label&&!room.active)label.textContent=camera.active?'Camera on. Video stays on this device.':'Camera and mic are optional.';
  const b=$('#camera-toggle');if(b){b.querySelector('span').textContent=camera.active?'Camera on':'Use my camera';b.setAttribute('aria-pressed',String(camera.active));}
  theatre.apply();
 }
 async function cameraToggle(){
  const b=$('#camera-toggle');if(b)b.disabled=true;
- if(camera.active){camera.stop();if(session)await camera.portrait.edit();}else await camera.start();
+ if(camera.active){camera.stop();if(session)await camera.portrait.edit();}else if(!await camera.start())setError(camera.excuse,false);
  updateCameraUI();const now=$('#camera-toggle');if(now)now.disabled=false;
 }
 const attachCamera=()=>{const b=$('#camera-toggle');if(b)b.onclick=cameraToggle;};
@@ -136,9 +138,9 @@ function renderLeaving(){
 }
 function renderComplete(){
  const elapsed=Math.max(1,Math.round(((state.finishedAt||Date.now())-state.createdAt)/1000));
- camera.stop();sound.play('win');
+ camera.rest();sound.play('win');
  stage.innerHTML=wings()+alone();
- panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2>'+lights.head('You left the meeting.')+'<div class="score"><div><strong>'+elapsed+'s</strong><span>to say goodbye</span></div><div><strong>'+state.tiles.length+'</strong><span>copies of you</span></div><div><strong>'+state.exitCount+'</strong><span>successful '+(state.exitCount===1?'exit':'exits')+'</span></div></div>'+
+ panel.innerHTML='<h2 class="ending">This meeting could have been an event.</h2>'+lights.head('You left the meeting.')+'<div class="score"><div><strong>'+elapsed+'s</strong><span>to say goodbye</span></div><div><strong>'+state.tiles.length+'</strong><span>copies of you</span></div><div><strong>'+state.exitCount+'</strong><span>successful '+(state.exitCount===1?'exit':'exits')+'</span></div></div>'+offAir(camera)+
  '<div class="prize"><h3>You’ve won a weekly recurring meeting!</h3><p>Mondays at 9 AM. It only reaches your calendar if you import it.</p><button id="download-calendar" class="key">'+icon('calendar')+'<span>Download the recurring event</span></button></div>'+
  '<canvas id="strip" class="photo-strip" width="1000" height="190" aria-label="Your four souvenir photos"></canvas>'+
  '<p id="notes-status" class="fine">The notetaker is finishing.</p><div id="phone-cameo" class="phone-cameo" aria-live="polite"></div><p id="scorer-status" class="fine"></p>';
@@ -193,7 +195,7 @@ async function startMeeting(options={}){
  Buzzer.set({id:'leave-button',lines:['Trying','to leave'],locked:true});
  try{
   await sound.start();soundUI();
-  if(!camera.active){await camera.portrait.edit();theatre.apply();}
+  await camera.getReady(()=>sound.play('bell'));theatre.apply();
   session=await api('/api/meetings',{autoplay:options.autoplay===true,fast:options.fast===true});sessionStorage.setItem('long-goodbye-session',JSON.stringify(session));
   phase='boot';setScene('boot',{samFrame:0});renderHost();setCaption('Asking the host if you can leave.');sound.play('curtain');
   connectPrivate();
