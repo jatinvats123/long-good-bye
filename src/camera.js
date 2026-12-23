@@ -133,15 +133,12 @@ export class Camera{
   this.downSince=0;
   if(this.phase==='wave'){
    this.portrait.point(hand.x,hand.y,now);
-   // A wave is a hand that turns around at least twice.
-   this.positions=[...this.positions,{x:hand.tip,t:now}].filter(p=>p.t>now-2000);
-   let turns=0,last=0;
-   for(let i=1;i<this.positions.length;i++){
-    const step=this.positions[i].x-this.positions[i-1].x;if(Math.abs(step)<.015)continue;
-    if(last&&Math.sign(step)!==last)turns++;last=Math.sign(step);
-   }
-   const xs=this.positions.map(p=>p.x);
-   if(turns>=2&&Math.max(...xs)-Math.min(...xs)>.12)this.gesture('wave');
+   // Real waves are quick, small and blurred, and only a few pictures a second are
+   // looked at, so the way of the hand says little. An open hand that moves at all
+   // is a wave. So is one that is simply held up, a moment later.
+   this.positions=[...this.positions,{x:hand.tip,t:now}].filter(p=>p.t>now-2500);
+   const xs=this.positions.map(p=>p.x),held=now-this.positions[0].t,moved=Math.max(...xs)-Math.min(...xs)>.015;
+   if(xs.length>=3&&held>=(moved?500:1200))this.gesture('wave');
   }else if(this.phase==='countdown'&&now-this.phaseAt>600)this.gesture('raise');
  }
  gesture(name){if(this.gestureSent)return;this.gestureSent=true;this.onGesture(name);}

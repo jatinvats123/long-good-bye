@@ -68,8 +68,11 @@ with a real one:
   avatar. No picture is ever uploaded.
 - Speed with a camera at 1280x720: 46 to 57 pictures a second in every scene (it
   was 23 to 30), because the models moved to a worker.
-- A quick wave is now seen in about 2 s, it was 4 s. The hand is searched for in
-  every picture instead of being followed from the one before.
+- The hand is searched for in every picture instead of being followed from the one
+  before. The first real webcam showed that the rule for a wave was wrong: the hand
+  was seen, but only slow and wide waves counted. Now an open hand that moves for
+  half a second counts, or one held up for 1.2 s. Checked with 2, 3 and 4 waves a
+  second, small ones, from further away, and in a dark room at 15 pictures a second.
 - A browser that cannot run the models in a worker watches the hand on the page.
   A browser without WebGL shows the question and the game with flat pictures.
 - The main scenes of both games, from the lobby to the ending, were measured at 14

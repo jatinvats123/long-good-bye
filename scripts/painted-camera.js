@@ -21,7 +21,7 @@ export const paintCamera=(context,answer='yes')=>context.addInitScript(answer=>{
   const canvas=Object.assign(document.createElement('canvas'),{width:640,height:400}),ctx=canvas.getContext('2d'),{posed,show}=await import('/src/avatar.js');await show;
   const person=state=>posed({shape:0,hair:0,accessory:0},{look:[0,0],mouth:'laugh',...state},1280,800),down=person({raise:[0,0]}),up=person({raise:[0,1]});
   const draw=()=>{
-   const t=performance.now(),waving=cam.hand==='wave',x=waving?Math.sin(t/150)*56:Math.sin(t/900)*6;
+   const t=performance.now(),waving=cam.hand==='wave',x=waving?Math.sin(t/53)*11:Math.sin(t/900)*6; // three quick, small waves a second, like people do
    ctx.fillStyle='#8a978f';ctx.fillRect(0,0,640,400);ctx.drawImage(cam.hand==='down'?down:up,x,0,640,400);
   };
   if(answer!=='dead')draw();

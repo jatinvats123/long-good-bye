@@ -24,8 +24,9 @@ async function wholeShow(){
  await p.locator('#casting-camera').click();await p.getByText('There you are',{exact:true}).waitFor();await p.waitForTimeout(400);await p.screenshot({path:'test-results/camera-live.png'});
  await p.locator('.casting').waitFor({state:'detached'});assert.equal(await p.locator('#portrait-title').count(),0,'Nobody on camera has to draw');
  await p.waitForFunction(()=>document.querySelector('#camera-source').dataset.sees==='hand face',{},{timeout:30000});
- await phase(p,'wave');assert.match(await p.locator('#room-prompt').innerText(),/Wave an open hand at your camera/);await hand(p,'wave');
- await phase(p,'goodbyes',16000);assert.ok(actions.includes('wave'),'The wave was seen by the hand model');await hand(p,'down');await p.waitForTimeout(3000);await p.screenshot({path:'test-results/camera-goodbyes.png'});
+ await phase(p,'wave');assert.match(await p.locator('#room-prompt').innerText(),/Wave an open hand at your camera/);
+ await p.waitForTimeout(3000);assert.ok(!actions.includes('wave'),'Sitting still is not a wave');await hand(p,'wave');
+ await phase(p,'goodbyes',8000);assert.ok(actions.includes('wave'),'The wave was seen by the hand model');await hand(p,'down');await p.waitForTimeout(3000);await p.screenshot({path:'test-results/camera-goodbyes.png'});
  await phase(p,'countdown');await p.waitForTimeout(700);await hand(p,'up');await phase(p,'spotlight',9000);assert.ok(actions.includes('raise'),'A raised hand stops everybody');
  await p.waitForTimeout(1500);await hand(p,'down');await phase(p,'complete',30000);assert.ok(actions.includes('decline'),'Lowering it gives the floor back');
  assert.deepEqual(await camera(p),{asked:1,live:false,on:false},'The camera is off once you have left');await p.getByText('Camera off. These are reruns.').waitFor();
