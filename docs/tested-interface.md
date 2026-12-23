@@ -13,7 +13,8 @@ advances a meeting by itself.
   are no downloaded models. `scripts/avatar-build.js` bundles it to
   `public/vendor/show.js`; run it again after any change in `src/show/`.
 - `src/theatre.js` turns meeting state into poses, light and camera moves.
-  `src/wall.js` puts the real HTML names, run links and mute buttons on the boxes.
+  `src/wall.js` puts the real HTML names and mute buttons on the boxes. The names
+  look like the ones in a video call. Small televisions leave out the "You".
 - `src/opening.js` is the first scene after Leave: twelve dark televisions that
   switch on one after another. The dark picture tube is one small shader in
   `src/show/props.js`, so it looks the same for webcams, drawings and 3D copies.

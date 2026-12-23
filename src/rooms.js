@@ -181,7 +181,7 @@ export class Room{
    const entering=this.lastRender.split('|')[0]!==phase;this.lastRender=signature;
    if(entering&&['host','wave','countdown'].includes(phase))this.sound.play('curtain');if(entering&&phase==='spotlight')this.sound.play('interrupt');if(entering&&phase==='complete')this.sound.play('win');
    const flat=alone(floor?s.spotlight.name:'You'),grid=['goodbyes','mic-hunt','wrap'].includes(phase);
-   if(phase==='lobby')stage.innerHTML=wings(['',...others.slice(0,11).map(m=>m.name+(m.ghost?' (ghost)':''))])+flat;
+   if(phase==='lobby')stage.innerHTML=wings([null,...others.slice(0,11)])+flat;
    else if(phase==='host')stage.innerHTML='<div class="flat-sam"><canvas data-sam width="640" height="480" aria-hidden="true"></canvas></div>';
    else if(grid){if(!stage.querySelector('[data-copy]'))stage.innerHTML=wall({attr:'data-copy',joined:true});}
    else if(phase==='complete'&&this.lights.recapping){if(!stage.querySelector('.is-recap'))stage.innerHTML=this.lights.wall();}

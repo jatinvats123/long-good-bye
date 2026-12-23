@@ -1,20 +1,26 @@
 import { PARTICIPANTS,CONTEST } from '/shared.js';
+import { icon } from './icons.js';
 
-// The twelve name plates. On the 3D stage each one is pinned to its box; in
-// browsers without 3D the same elements form an ordinary grid.
-const SHORT={you:'You',muted:'On mute',phone:'From phone',wifi:'Hotel Wi-Fi',polite:'Polite',lunch:'Lunch',overachiever:'One thing',echo:'Echo room',boss:'Manager',frozen:'Frozen',enthusiast:'Waving',last:'Old laptop'};
+// The twelve names, written on the picture the way every video call does it. On
+// the 3D stage each one is pinned to its box; in browsers without 3D the same
+// elements form an ordinary grid. Small televisions leave out the "You".
+const WHO={muted:'on mute',phone:'on phone',wifi:'hotel Wi-Fi',polite:'too polite',lunch:'at lunch',overachiever:'1 quick thing',echo:'echo room',boss:'manager',frozen:'frozen',enthusiast:'waving',last:'old laptop'};
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const COPIES=[{id:'you',name:'You',color:'#2f7fd6'},...PARTICIPANTS];
 export const mediaFrame=(label='Your camera or drawing')=>'<div class="media-frame"><canvas width="320" height="200" aria-label="'+esc(label)+'"></canvas></div>';
-const plate=(name,short)=>'<div class="tile-plate"><span class="tile-name">'+esc(name)+'</span><span class="tile-short" aria-hidden="true">'+esc(short)+'</span></div>';
+const plate=(name,short=name,mark='mic')=>'<div class="tile-plate" data-mark="'+mark+'">'+icon(mark)+'<span class="tile-name">'+esc(name)+'</span><span class="tile-short" aria-hidden="true">'+esc(short)+'</span></div>';
+const copyOf=id=>plate('You ('+WHO[id]+')',WHO[id].replace(/^1 /,'').replace(/^./,c=>c.toUpperCase()),id==='muted'?'micOff':'mic');
 export function wall({attr='data-id',joined=false}={}){
- return '<div class="wall">'+COPIES.map((t,i)=>'<article class="tile kind-'+t.id+(joined||i===0?' joined':'')+'" '+attr+'="'+t.id+'" data-box="'+i+'" style="--tile:'+t.color+'">'+mediaFrame(t.name)+'<div class="tile-bubble"></div>'+plate(t.name,SHORT[t.id])+'</article>').join('')+'</div>';
+ return '<div class="wall">'+COPIES.map((t,i)=>'<article class="tile kind-'+t.id+(joined||i===0?' joined':'')+'" '+attr+'="'+t.id+'" data-box="'+i+'" style="--tile:'+t.color+'">'+mediaFrame(t.name)+'<div class="tile-bubble"></div>'+(i?copyOf(t.id):plate('You'))+'</article>').join('')+'</div>';
 }
-// Beside the podium the boxes only need short plates. Box one is Sam's seat.
-// In a public room real visitors sit down first, on gold plates, and copies of
-// you keep the remaining seats warm.
-export function wings(names=null){
- return '<div class="wall is-wings" aria-hidden="true">'+COPIES.map((t,i)=>{const real=names?.[i],name=i===0?'Sam':real||SHORT[t.id];const copy=i>0&&!real;return '<div class="tile joined'+(real?' is-person':'')+'" data-box="'+i+'"'+(copy?' data-voice="'+t.id+'"':'')+' style="--tile:'+t.color+'">'+(copy?'<div class="tile-bubble"></div>':'')+plate(name,name)+'</div>';}).join('')+'</div>';
+// Beside the podium, box one is Sam's seat. In a public room real visitors sit
+// down first, on gold labels, and copies of you keep the remaining seats warm.
+const visitor=({name,ghost})=>{const animal=name.split(' ').at(-1);return ghost?plate(animal+' (ghost)',animal,'ghost'):plate(name,animal);};
+export function wings(people=[]){
+ return '<div class="wall is-wings" aria-hidden="true">'+COPIES.map((t,i)=>{
+  const real=people[i],copy=i>0&&!real;
+  return '<div class="tile joined'+(real?' is-person':'')+'" data-box="'+i+'"'+(copy?' data-voice="'+t.id+'"':'')+' style="--tile:'+t.color+'">'+(copy?'<div class="tile-bubble"></div>':'')+(real?visitor(real):copy?copyOf(t.id):plate('Sam (host)','Sam'))+'</div>';
+ }).join('')+'</div>';
 }
 // Put words in a bubble. On a small television it may be wider than the screen
 // it belongs to, so it is trimmed to its longest line.

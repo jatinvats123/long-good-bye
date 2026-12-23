@@ -90,17 +90,17 @@ export class Theatre{
  place(){
   // A television that leans in may cover a neighbour's name. Then the name steps back.
   const ahead=this.show.ahead(),safe=this.show.safe,tiles=[...this.stage.querySelectorAll('.tile[data-box]')];
-  if(ahead.length&&!this.leaning)for(const el of tiles)el.half=Math.max(0,...[...el.querySelectorAll('.tile-plate span')].map(n=>n.offsetWidth))/(el.offsetWidth||1)/2;
+  if(ahead.length&&!this.leaning)for(const el of tiles){const name=el.querySelector('.tile-plate'),all=el.offsetWidth||1;el.half=(name?.offsetWidth||0)/all/2;el.mid=(name?.offsetLeft||0)/all+el.half;}
   this.leaning=ahead.length>0;
   for(const el of tiles){
    const box=Number(el.dataset.box),c=this.show.corners(box);
-   if(ahead.length||el.behind){const y=c&&c[3][1]-(c[3][1]-c[0][1])*.1,word=c&&(c[1][0]-c[0][0])*(el.half||0)+3,at=c&&(c[0][0]+c[1][0])/2,hide=Boolean(c)&&ahead.some(a=>a.box!==box&&a.z>this.show.depth(box)&&at+word>a.x&&at-word<a.x+a.w&&y>a.y&&y<a.y+a.h);if(hide!==Boolean(el.behind)){el.behind=hide;el.classList.toggle('is-behind',hide);}}
+   if(ahead.length||el.behind){const y=c&&c[3][1]-(c[3][1]-c[0][1])*.1,word=c&&(c[1][0]-c[0][0])*(el.half||0)+3,at=c&&c[0][0]+(c[1][0]-c[0][0])*(el.mid??.5),hide=Boolean(c)&&ahead.some(a=>a.box!==box&&a.z>this.show.depth(box)&&at+word>a.x&&at-word<a.x+a.w&&y>a.y&&y<a.y+a.h);if(hide!==Boolean(el.behind)){el.behind=hide;el.classList.toggle('is-behind',hide);}}
    if(!c){if(el.style.visibility!=='hidden')el.style.visibility='hidden';continue;}
    const x=c[0][0],y=c[0][1],w=Math.round((c[1][0]-c[0][0]+c[2][0]-c[3][0])/2),h=Math.round((c[3][1]-c[0][1]+c[2][1]-c[1][1])/2),key=c.flat().map(n=>n.toFixed(1)).join();
    if(el.pinned===key)continue;el.pinned=key;el.style.visibility='';
    el.style.width=w+'px';el.style.height=h+'px';el.style.setProperty('--w',w+'px');
    // Wide bubbles on small screens grow away from the nearest edge.
-   const mid=x+w/2;el.dataset.side=mid-w<safe.x?'left':mid+w>safe.x+safe.width?'right':'mid';el.classList.toggle('is-small',w<140);
+   const mid=x+w/2;el.dataset.side=mid-w<safe.x?'left':mid+w>safe.x+safe.width?'right':'mid';el.classList.toggle('is-small',w<140);el.classList.toggle('is-short',w<164);el.classList.toggle('is-tiny',w<72);
    const flat=Math.abs(c[1][1]-c[0][1])<1.2&&Math.abs(c[3][0]-c[0][0])<1.6;
    el.style.transform=flat?'translate('+Math.round(x)+'px,'+Math.round(y)+'px)':quad(w,h,c);
   }

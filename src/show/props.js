@@ -69,9 +69,6 @@ export class Booth{
   // One open box: back wall and sides share the wallpaper, sides fall into shade.
   const map=interior(color,index),back=add(g,geo('back',()=>new THREE.PlaneGeometry(BOX.iw+.1,BOX.ih+.1)),new THREE.MeshStandardMaterial({map,roughness:.85,emissive:'#ffffff',emissiveMap:map,emissiveIntensity:.32}),{cast:false});back.position.set(0,.02,-BOX.d);
   this.wallpaper=map;const side=new THREE.Color(color).multiplyScalar(.86);add(g,geo('sides',()=>grid(3,56,(r,c)=>{const s=rounded(BOX.iw+.04,BOX.ih+.04,.36),p=s.getPointAt(c%1);return[p.x,p.y+.02,-.1-r*(BOX.d-.1)];})),new THREE.MeshStandardMaterial({color:side,roughness:.8,side:THREE.DoubleSide,emissive:side,emissiveIntensity:.34}));
-  // Front ledge carries the name plate; the plate text is real, selectable HTML.
-  add(g,geo('ledge',()=>{const s=roundedBox(BOX.iw+.1,.74,.44,.10,.05);s.translate(0,-BOX.ih/2+.37,.20);return s;}),lacquer('ledge','#7c130d'));
-  add(g,geo('plate',()=>{const s=roundedBox(BOX.iw-.26,.56,.06,.10,.02);s.translate(0,-BOX.ih/2+.38,.46);return s;}),plain('plate',{color:'#fff1cf',roughness:.55}),{cast:false});
   this.bulbs=new Bulbs(around(rounded(BOX.iw+.42,BOX.ih+.42,.52,0,.02),.47,.40),{size:.082,mode:0,power:0});g.add(this.bulbs.group);
   this.glass=new THREE.Mesh(geo('glass',()=>new THREE.ShapeGeometry(rounded(BOX.iw,BOX.ih,.34,0,.02),8)),new THREE.MeshBasicMaterial({color:'#1a0502',transparent:true,opacity:.7,depthWrite:false}));this.glass.position.z=.30;this.glass.renderOrder=3;g.add(this.glass);
   this.light=0;this.want=0;this.star=this.badge();g.add(this.star);this.on=1;this.off=false;this.tube=tube_();this.tube.uniforms.uSeed.value=index*7.3;g.add(this.tube.mesh);
