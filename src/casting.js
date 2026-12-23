@@ -14,13 +14,14 @@ const W=1280,H=800,HELLO=1700; // the picture, and how long you see yourself bef
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 
 // Answers 'on' when you are on camera, 'draw', 'declined' or 'dead' when you are
-// going to draw, and 'late' when the goodbye began without waiting for you.
+// going to draw, 'back' when you would rather stay a little longer, and 'late'
+// when the goodbye began without waiting for you.
 export function askForCamera(camera,onLive){
  return new Promise(resolve=>{
   const d=document.createElement('dialog');d.className='portrait-dialog casting';d.setAttribute('aria-labelledby','casting-title');
   d.innerHTML='<h2 id="casting-title"></h2><p id="casting-lead" class="dialog-lead" role="status"></p>'
    +'<div class="canvas-frame"><canvas width="'+W+'" height="'+H+'" aria-hidden="true"></canvas></div>'
-   +'<div class="dialog-actions"><button id="casting-draw" class="key">Draw my face instead</button>'
+   +'<div class="dialog-actions is-three"><button class="key is-quiet face-back"><span aria-hidden="true">←</span> Back</button><button id="casting-draw" class="key">Draw my face instead</button>'
    +'<button id="casting-camera" class="key is-hot">'+icon('camera')+'<span></span></button></div>'
    +'<p class="dialog-note">'+icon('lock')+'<span>Your video never leaves this device.</span></p>';
   document.body.append(d);
@@ -37,8 +38,9 @@ export function askForCamera(camera,onLive){
    if(!on){answer(camera.problem||'draw');return;}
    say('live');onLive?.();setTimeout(answer,HELLO,'on');
   };
-  no.onclick=()=>{camera.stop();answer('draw');};
-  d.oncancel=e=>{e.preventDefault();if(camera.active)answer('on');else no.click();};
+  const off=how=>{camera.stop();camera.onChange('');answer(how);};
+  no.onclick=()=>off('draw');$('.face-back').onclick=()=>off('back');
+  d.oncancel=e=>{e.preventDefault();$('.face-back').click();};
   camera.answerNow=()=>answer(camera.active?'on':'late');
   say('question');d.showModal();yes.focus();
   const paint=picture($('canvas'),camera),loop=()=>{paint(d.dataset.scene);if(!finished)frame=requestAnimationFrame(loop);};loop();

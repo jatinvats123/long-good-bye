@@ -10,7 +10,7 @@ import { Opening } from './opening.js';
 import { Buzzer } from './buzzer.js';
 import { drawPortrait } from './portrait.js';
 import { icon } from './icons.js';
-import { esc,wall,wings,alone,madeFor,offAir,yourTurn,askAgain,waveCue,changeWave } from './wall.js';
+import { esc,wall,wings,alone,madeFor,offAir,yourTurn,askAgain,waveCue,changeWave,whoIsEating,almostOut } from './wall.js';
 import { Lights,featureCard } from './lights-ui.js';
 const $=s=>document.querySelector(s),stage=$('#stage'),panel=$('#panel'),controls=$('#controls');
 let state=null,session=null,phase='lobby',busy=false,lastSpeaking=null,joined=new Set(),restore=false,waveSent=false;
@@ -55,7 +55,7 @@ function cameraKey(){return '<button id="camera-toggle" class="key" aria-pressed
 // The camera only counts once somebody is looking through it.
 const WAVE={camera:'Wave an open hand at your camera, or hit the button.',touch:'Swipe left and right, or hit the button.',mouse:'Shake your mouse left and right, or hit the button.'};
 const waveBy=()=>{const by=camera.eyes?.sees.hand?'camera':matchMedia('(hover: none)').matches?'touch':'mouse';return{by,how:WAVE[by]};};
-const lowerHow=()=>camera.eyes?.sees.hand?'Put your hand down to get out, or press “Stop talking”.':'Press “Stop talking” to get out.';
+const lowerHow=()=>camera.byHand?'Put your hand down to get out, or press “Stop talking”.':'Press “Stop talking” to put your hand down.';
 function updateCameraUI(){
  if($('#wave-how')&&!waveSent){$('#wave-how').textContent=waveBy().how;changeWave(waveBy());}
  document.body.classList.toggle('camera-active',camera.active);
@@ -140,7 +140,8 @@ function renderSpotlight(){
 }
 function renderLeaving(){
  panel.innerHTML='';controls.innerHTML='<p class="fine">Please keep your hands down until the meeting has come to a complete stop.</p>';
- if(!stage.querySelector('.flat-you'))stage.innerHTML=alone();
+ // You are done talking, and the exit sign hangs where that text was.
+ if(stage.querySelector('.flat-you'))$('.your-turn')?.remove();else stage.innerHTML=alone();
  Buzzer.set({id:'wait-button',lines:['Nearly','there'],locked:true});setCaption(state?.caption||'Okay. Bye. Bye. Bye.');
 }
 function renderComplete(){
@@ -202,7 +203,8 @@ async function startMeeting(options={}){
  Buzzer.set({id:'leave-button',lines:['Trying','to leave'],locked:true});
  try{
   await sound.start();soundUI();
-  await camera.getReady(()=>{sound.play('bell');opening.dim();});theatre.apply();
+  if(await camera.getReady(()=>{sound.play('bell');opening.dim();})===null){renderLobby();return;}
+  theatre.apply();
   await opening.play({attr:'data-id',begun:()=>true,begin:async()=>{session=await api('/api/meetings',{autoplay:options.autoplay===true,fast:options.fast===true});sessionStorage.setItem('long-goodbye-session',JSON.stringify(session));}});
   phase='boot';setScene('boot',{samFrame:0});renderHost();setCaption('Asking the host if you can leave.');sound.play('curtain');
   connectPrivate();
@@ -210,7 +212,7 @@ async function startMeeting(options={}){
  finally{busy=false;theatre.awake=null;}
 }
 function connectPrivate(){
- privateLive?.stop();privateLive=new Live({token:()=>api('/api/meetings/'+session.id+'/subscription',{}),snapshot:async()=>applyState(await api('/api/meetings/'+session.id)),message:m=>applyState(m.data),status:connection,moving:()=>Boolean(state)&&(!TERMINAL.includes(state.phase)||state.phase==='complete'&&!state.endingReady)});privateLive.start();
+ privateLive?.stop();privateLive=new Live({token:()=>api('/api/meetings/'+session.id+'/subscription',{}),snapshot:async()=>applyState(await api('/api/meetings/'+session.id)),message:m=>applyState(m.data),status:connection,version:()=>state?.revision||0,moving:()=>Boolean(state)&&(!TERMINAL.includes(state.phase)||state.phase==='complete'&&!state.endingReady)});privateLive.start();
  clearInterval(heartbeatTimer);heartbeatTimer=setInterval(()=>extras.heartbeat(),20000);
 }
 async function sendAction(action,payload={}){
@@ -261,7 +263,7 @@ document.addEventListener('keydown',e=>{
  if(key==='w'&&phase==='wave'){e.preventDefault();Buzzer.hit();sendAction('wave');}
  if(key==='h'&&phase==='countdown'){e.preventDefault();Buzzer.hit();sendAction('raise');}
  if(key==='m'&&phase==='mic-hunt'){
-  const tile=document.activeElement?.closest('[data-id]');if(tile){e.preventDefault();sendAction('mute',{tileId:tile.dataset.id});}
+  const tile=document.activeElement?.closest('[data-id]');if(tile){e.preventDefault();extras.press(tile.dataset.id);}
  }
  if(e.code==='Space'&&document.activeElement?.tagName!=='BUTTON'&&['wave','spotlight','host'].includes(phase)){
   e.preventDefault();Buzzer.hit();sendAction(phase==='wave'?'wave':phase==='host'?'host':'decline');
@@ -271,7 +273,8 @@ const paintPerson=(canvas,portrait,wave)=>drawPortrait(canvas.getContext('2d'),p
 let lastTick=0;
 function animate(){
  requestAnimationFrame(animate);
- theatre.frame(paintPerson);lights.tick();askAgain(camera.lowered);
+ theatre.frame(paintPerson);lights.tick();askAgain(camera.lowered,lowerHow());
+ if(phase==='mic-hunt'&&state?.mic)whoIsEating(stage,state.mic,extras.hunt);else if(phase==='wrap')almostOut(stage);else $('.hunt-cue')?.remove();
  if(room.active)room.animate();
  // Flat pictures are only drawn when there is no 3D stage to show them.
  else if(!theatre.show){

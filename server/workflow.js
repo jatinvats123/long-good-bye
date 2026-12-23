@@ -361,8 +361,7 @@ const meeting=inngest.createFunction({id:'leave-one-meeting',triggers:{event:'go
  await pace(step,id,'wait-for-delayed-bye',2,1);
  await effect(step,id,'delayed-bye',s=>{s.mic.tail={line:'…bye',at:Date.now(),runId};log(s,[8],'Silence. Then one delayed “…bye”.',runId,'lunch');});
  await openPhase(step,id,'wrap');
- const remaining=await step.run('two-minute-pacing',()=>Math.max(1,(read(id).createdAt+100000-Date.now())/1000));
- await pace(step,id,'give-you-your-time-back',remaining,1);
+ await pace(step,id,'give-you-your-time-back',5,1);
  const attemptId=id+'-exit-1';
  await Promise.all([
   step.waitForEvent('first-exit-ready',{event:'goodbye/exit.armed',match,timeout:'10s'}),

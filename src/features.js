@@ -11,7 +11,7 @@ const POSES={trying:[{mouth:'laugh',raise:[0,1],look:[0,0]},['#ffc44a','#ee8a22'
 export class Features{
  constructor({getState,getSession,action,start,api,camera,sound,error}){
   Object.assign(this,{getState,getSession,action,start,api,camera,sound,error});
-  this.photos=new Map();this.config={dashboardBase:'http://localhost:8288',mode:'inngest-dev'};this.lastTrace=0;this.lastHeartbeat=0;this.proximity=0;
+  this.photos=new Map();this.config={dashboardBase:'http://localhost:8288',mode:'inngest-dev'};this.lastTrace=0;this.lastHeartbeat=0;this.proximity=0;this.hunt={found:false,tried:new Map()};
  }
  mount(){
   $('#fast-forward').onclick=()=>this.action('fast');
@@ -68,7 +68,7 @@ export class Features{
    const t=s.tileStates[p.id],crashed=Boolean(s.crashed?.[p.id]);
    tile.classList.toggle('copy-crashed',crashed);tile.classList.toggle('is-heard',!crashed&&this.sound.lines.speaking===p.id);tile.classList.toggle('is-done',t?.action==='leave');
    tile.dataset.action=crashed?'crashed':t?.action||'waiting';
-   const line=crashed?'Crashed. Retrying one step.':this.sound.bye?t?.action==='bye'?t.line||'…':'':this.sound.lines.bubble(p.id,t?.action);words(tile.querySelector('.tile-bubble'),line);
+   const line=crashed?'Crashed. Retrying one step.':performance.now()-this.hunt.tried.get(p.id)<1500?'Not me!':this.sound.bye?t?.action==='bye'?t.line||'…':'':this.sound.lines.bubble(p.id,t?.action);words(tile.querySelector('.tile-bubble'),line);
   }
   spoken(this.sound.lines);
  }
@@ -88,7 +88,7 @@ export class Features{
   $('#live-operation').innerHTML=latest?'<p>'+esc(latest.message)+'</p>'+this.runLink(latest.runId):'Waiting for a real run.';
   const seen=new Set(s.trace.flatMap(t=>t.primitives));
   $('#live-primitive-count').textContent=seen.size+' / 12 fired';
-  if(s.phase==='mic-hunt')this.setupHunt(s);
+  if(s.phase==='mic-hunt')this.setupHunt(s);else this.endHunt(true);
   if(s.phase==='complete'){
    $('#notes-status')&&( $('#notes-status').textContent=s.forced?'You left early. Pending goodbyes were cancelled.':s.notes?'Minutes written by the '+(s.notes.source==='ai'?'AI notetaker':'scripted notetaker')+'. Style: '+s.notes.style+'.':'The notetaker is finishing.');
    $('#download-receipt')&&($('#download-receipt').disabled=!s.notes);
@@ -98,18 +98,30 @@ export class Features{
     (s.scoring.cloud?'Agent Evals scored these minutes in Inngest Cloud: ':'Agent Evals scored these minutes locally: ')+(s.scoring.outcome?'downloaded.':'not downloaded.'):
     s.notes?'Agent Evals is waiting to see if you download anything.':'';
   }
-  this.sound.hunt(s.phase==='mic-hunt'&&s.mic.leaking,this.proximity);
+  this.sound.hunt(s.phase==='mic-hunt'&&s.mic.leaking&&!this.hunt.found,this.proximity);
  }
- setupHunt(s){
-  for(const p of PARTICIPANTS){
-   const tile=$('[data-id="'+p.id+'"]');if(!tile||tile.querySelector('.mute-copy'))continue;
-   const b=document.createElement('button');b.className='mute-copy';b.innerHTML=icon('mic')+'<span>Mute</span>';b.setAttribute('aria-label','Mute '+p.name);b.onclick=()=>this.action('mute',{tileId:p.id});tile.append(b);
+ // The television answers at once. The server hears about it and has the last word.
+ press(id){
+  const s=this.getState(),h=this.hunt;if(s?.phase!=='mic-hunt'||s.mic.muted||h.found||h.tried.has(id)||!PARTICIPANTS.some(p=>p.id===id))return;
+  if(id===s.mic.culprit){h.found=true;this.sound.hunt(false,0);this.sound.play('bell');this.endHunt();}
+  else{
+   h.tried.set(id,performance.now());const tile=$('[data-id="'+id+'"]'),b=tile?.querySelector('.mute-copy');
+   if(b){b.classList.add('is-quiet');b.setAttribute('aria-disabled','true');b.setAttribute('aria-label',b.getAttribute('aria-label').replace('Mute ','')+': quiet');b.innerHTML=icon('micOff')+'<span>Quiet</span>';}
+   this.bubbles(s);setTimeout(()=>{const now=this.getState();if(now)this.bubbles(now);},1500);
   }
-  document.querySelectorAll('.mute-copy').forEach(b=>{b.disabled=Boolean(s.mic.muted);});
+  this.action('mute',{tileId:id});
+ }
+ endHunt(over=false){document.querySelectorAll('.mute-copy').forEach(b=>b.remove());if(over)this.hunt={found:false,tried:new Map()};}
+ setupHunt(s){
+  if(s.mic.muted||this.hunt.found)this.endHunt();
+  else for(const p of PARTICIPANTS){
+   const tile=$('[data-id="'+p.id+'"]');if(!tile||tile.querySelector('.mute-copy'))continue;
+   const b=document.createElement('button');b.className='mute-copy';b.innerHTML=icon('mic')+'<span>Mute</span>';b.setAttribute('aria-label','Mute '+p.name);b.onclick=()=>this.press(p.id);tile.append(b);
+  }
   const hint=$('#hunt-hint');if(hint)hint.textContent=s.mic.quiet?'Quiet confirmed. Nobody breathe.':s.mic.muted?'Got them. Waiting for proper silence.':s.mic.hint||(matchMedia('(hover: none)').matches?'One of these is eating. Tap to mute them.':'Move over the boxes and listen. Mute the one who is eating.');
  }
  point(x,y){
-  const s=this.getState();if(s?.phase!=='mic-hunt'||!s.mic.leaking){this.proximity=0;return;}
+  const s=this.getState();if(s?.phase!=='mic-hunt'||!s.mic.leaking||this.hunt.found){this.proximity=0;return;}
   const tile=$('[data-id="'+s.mic.culprit+'"]');if(!tile)return;
   const r=tile.getBoundingClientRect(),d=Math.hypot(x-r.x-r.width/2,y-r.y-r.height/2);
   this.proximity=Math.max(.03,1-d/650);

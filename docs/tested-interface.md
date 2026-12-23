@@ -136,3 +136,16 @@ A second recording, four minutes long, showed how the way without a camera feels
   opens the share menu. "Play alone" is the private meeting.
 - Both players read what the other one did: who is here, who pressed Leave, who has not
   waved yet, and who raised a hand (`rooms-browser-check.js`).
+
+## When live messages stop, 24 December 2026
+
+A recording from the live site showed the opening waiting for a goodbye that had long
+begun: the connection for live messages was open but silent. The page only looked for
+itself after seven seconds, and in the opening not at all, so a six second countdown
+could pass unseen.
+
+- Now it looks after 2.5 seconds of silence, and every second when something is about to
+  happen. News that the connection did not bring means that it is dead, so the page
+  takes a new one (`src/live.js`).
+- `camera-check.js` cuts the messages on purpose. The goodbye still starts in time and
+  there is time to raise a hand.

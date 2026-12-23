@@ -27,10 +27,13 @@ try{
  await page.screenshot({path:'test-results/03-live-runs.png',fullPage:true});
  assert.ok(await page.locator('#bulbs .bulb.is-lit').count()>=6,'Bulbs light as features run');
  await page.locator('#feature-card:not(.is-empty) h3').waitFor({timeout:10000});assert.equal(await page.locator('#bulbs .is-now').count(),1,'One feature is explained at a time');
- await untilPhase('mic-hunt');
+ await untilPhase('mic-hunt');await page.getByText('Move your mouse over the TVs. Press Mute on the loud one.',{exact:true}).waitFor({timeout:5000});
+ // Every press gets an answer on the television itself, also a wrong one.
+ await page.locator('[data-id=boss] .mute-copy').click({delay:120});await page.getByText('Not that one.',{exact:true}).waitFor({timeout:700});await page.locator('[data-id=boss] .tile-bubble',{hasText:'Not me!'}).waitFor({timeout:700});assert.equal(await page.locator('[data-id=boss] .is-quiet').innerText(),'Quiet');
  const culprit=page.getByRole('button',{name:'Mute You, eating lunch',exact:true});await culprit.focus();await page.keyboard.press('m');
+ await page.getByText('Got them!',{exact:true}).waitFor({timeout:700});assert.equal(await page.locator('.mute-copy').count(),0,'The search is over, so are its buttons');
  await page.screenshot({path:'test-results/04-mic-hunt.png',fullPage:true});
- await untilPhase('countdown');await page.keyboard.press('h');
+ await untilPhase('wrap');await page.getByText('Almost out!',{exact:true}).waitFor({timeout:2000});const waited=Date.now();await untilPhase('countdown');assert.ok(Date.now()-waited<12000,'No long wait with nothing to do');await page.keyboard.press('h');
  await untilPhase('spotlight');
  await page.screenshot({path:'test-results/05-spotlight.png',fullPage:true});
  const photoKey=await page.evaluate(()=>Object.keys(sessionStorage).find(k=>k.startsWith('goodbye-photos-')));
@@ -39,6 +42,7 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});await untilPhase('spotlight');
  assert.deepEqual(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)||'[]'),photoKey),beforeRefresh,'Refresh must preserve actual earlier frames');
  await page.getByRole('button',{name:'Stop talking'}).click();
+ await untilPhase('leaving');assert.equal(await page.locator('.your-turn').count(),0,'Nothing may cover the exit sign');
  await untilPhase('complete');
  await page.waitForFunction(()=>document.querySelector('#download-receipt')?.disabled===false,{},{timeout:30000});
  assert.deepEqual(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)||'[]').map(p=>p.id),photoKey),['trying','still','floor','free']);

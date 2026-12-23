@@ -17,7 +17,9 @@ const put=(el,html)=>{if(el&&el.html!==html){el.html=html;el.innerHTML=html;retu
 export class Room{
  constructor({camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveBy,lowerHow,opening}){Object.assign(this,{camera,sound,sam,theatre,lights,error,onState,privateMeeting,record,scene,say,waveBy,lowerHow,opening});this.pending=new Map();this.active=false;this.state=null;this.lastRender='';this.asked=new Promise(r=>this.answered=r);
   // A tab nobody looks at gives up its place in the next goodbye, and takes it back at once.
-  document.addEventListener('visibilitychange',()=>{if(this.active)this.pulse(document.hidden?'away':'');});
+  document.addEventListener('visibilitychange',()=>{if(!this.active)return;this.pulse(document.hidden?'away':'');
+   // A phone that was in another app has usually lost its connection.
+   if(!document.hidden&&!this.ended)this.live?.look();});
  }
  headers(){return{'Content-Type':'application/json','X-Person-Id':this.session.person,'X-Room-Token':this.session.token,'X-Join-Request':this.session.requestId};}
  async api(path,body){const r=await fetch('/api/rooms'+path,{method:body?'POST':'GET',headers:this.session?this.headers():{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Room unavailable.'),{status:r.status});return j;}
@@ -56,9 +58,9 @@ export class Room{
   this.answered();if(navigator.locks&&!this.releaseLock)await takeLock(this.session.person,this.session.room);
   this.waiting=true;this.waitingSince=Date.now();this.render();setTimeout(()=>{if(this.waiting&&this.active)this.render();},SLOW+100);let initial=this.session.subscription;
   this.live=new Live({token:async()=>{if(initial){const t=initial;initial=null;return t;}return this.api('/'+this.session.room+'/subscription',{});},snapshot:()=>this.snapshot(),message:m=>this.message(m),
-   moving:()=>this.waiting||this.ended||!['lobby','complete'].includes(this.state?.phase),
+   version:()=>this.state?.revision||0,moving:()=>this.waiting||this.ended||this.opening.on||!['lobby','complete'].includes(this.state?.phase),
    status:t=>{const live=t.startsWith('Connected');$('#connection').textContent=live?'Connected to Inngest Realtime':t;$('#connection').classList.toggle('is-live',live);}});this.live.start();
-  clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>{if(!document.hidden)this.pulse();},10000);
+  clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>{if(!document.hidden){this.pulse();if(this.state?.phase==='lobby')this.live?.look();}},10000);
  }
  // Take a new seat: for another goodbye, because this one began without you, or
  // because yours was given away while you were gone.
@@ -101,6 +103,7 @@ export class Room{
  async action(action,data={},again=true){
   if(!this.session||this.waiting)return false;
   if(action==='decline')this.camera.gestureSent=true;
+  if(['wave','raise','decline'].includes(action))this.live?.expect(5000);
   try{if(action==='wave'){this.sound.start().then(()=>this.soundUI?.()).catch(()=>{});this.camera.capture();this.theatre.wave();data.wave=this.camera.portrait.wave;}
    await this.api('/'+this.session.room+'/action',{action,requestId:crypto.randomUUID(),...(this.state?.round?{roundId:this.state.round.id}:{}),...data});if(action==='wave')this.waveSent=this.state.round.id;
   }catch(e){
@@ -112,15 +115,16 @@ export class Room{
   Buzzer.set({id:'room-leave',lines:['Trying','to leave'],locked:true});this.leaving=true;
   try{
    await this.sound.start();this.soundUI?.();
-   const face=await this.camera.getReady(()=>{this.sound.play('bell');this.opening.dim();})&&this.showFace();
+   const news=await this.camera.getReady(()=>{this.sound.play('bell');this.opening.dim();});if(news===null)return;
+   const face=news&&this.showFace();
    this.theatre.apply();
    // Somebody else may have pressed Leave while you were getting ready.
    const waiting=()=>['lobby','complete'].includes(this.state?.phase);
-   if(waiting())await this.opening.play({attr:'data-copy',begin:async()=>{await face;return!waiting()||this.action('leave');},begun:()=>Boolean(this.state)&&this.looking(this.state)!=='lobby'});
+   if(waiting())await this.opening.play({attr:'data-copy',begin:async()=>{await face;this.live?.expect();return!waiting()||this.action('leave');},begun:()=>Boolean(this.state)&&this.looking(this.state)!=='lobby'});
    await face;
   }finally{this.leaving=false;this.theatre.awake=null;this.lastRender=this.keysHtml='';this.render();}
  }
- async changeFace(){if(!await this.camera.portrait.edit())return;this.theatre.apply();await this.showFace();}
+ async changeFace(){if(!await this.camera.portrait.edit())return;this.camera.picked=true;this.theatre.apply();await this.showFace();}
  showFace(){return this.action('portrait',{portrait:this.camera.portrait.value});}
  changed(){
   const s=this.state;if(!s){this.render();return;}

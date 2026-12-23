@@ -82,6 +82,9 @@ body:not([data-phase=lobby],[data-phase=alone],[data-phase=expired]) .call .meet
 .cue strong{-webkit-text-stroke:.09em #5f0f0b;paint-order:stroke fill;font:400 2.3em/1.1 Shrikhand,serif;color:var(--cream);text-shadow:0 .07em 0 #5f0f0b,0 .14em .35em #1a0502}
 .cue span{display:inline-flex;align-items:center;gap:.5em;padding:.3em .85em .36em;border-radius:var(--round);background:var(--gold);color:var(--ink);font-weight:600;line-height:1.2;box-shadow:0 4px 0 #b06a0a}
 
+/* In the search the televisions make room, so no face is covered. */
+:is([data-phase=mic-hunt],[data-phase=wrap]){--hunt:clamp(15px,1.22vw,21px)}[data-layout=beside]:is([data-phase=mic-hunt],[data-phase=wrap]) #view{top:calc(var(--top) + 5.1*var(--hunt) + 12px)!important}
+.hunt-cue{top:calc(var(--top) + 12px);font-size:var(--hunt);gap:.42em}.hunt-cue strong{font-size:2em}.hunt-cue span{text-wrap:balance}
 .swing{display:inline-flex;font-size:1.35em}.is-veiled .tile{opacity:0}.is-wings .tile{transition:opacity .25s}
 
 /* ---------- the opening: nothing but televisions and one line ---------- */
@@ -118,11 +121,14 @@ body:not([data-phase=lobby],[data-phase=alone],[data-phase=expired]) .call .meet
 .mute-copy span,.mute-copy .icon{z-index:1;bottom:4.6%;height:13.6%;display:flex;align-items:center;font-weight:600;line-height:1}
 .mute-copy .icon{right:29%;width:1.05em}.mute-copy span{right:9%}
 .mute-copy:hover::after{background:#f03a2c}.mute-copy:active::after{transform:translateY(1px)}
-.mute-copy:disabled{opacity:.55}
+.mute-copy.is-quiet{cursor:default}.mute-copy.is-quiet::after,.mute-copy.is-quiet:hover::after{background:#1c0703e0;box-shadow:none;transform:none}.mute-copy.is-quiet :is(span,.icon){color:#c9a58d}
 /* The mute button brings its own microphone. */
 [data-phase=mic-hunt] .tile-plate{max-width:57%;padding-left:.52em}[data-phase=mic-hunt] :is(.tile-name,.tile-plate .icon){display:none}[data-phase=mic-hunt] .tile-short{display:block}
 
 /* ---------- controls: on the desk, or beside the stage ---------- */
+/* The red button hangs a little below the window. Nothing may scroll there when it
+   gets the focus back. */
+#meeting{position:absolute;inset:0;overflow:clip}
 .desk{position:absolute;z-index:2}
 [data-layout=front] .desk{inset:auto 0 0 0;height:var(--desk);display:grid;grid-template:"say buzz keys" 1fr/1fr 330px 1fr;align-items:center;padding:0 clamp(20px,4vw,72px);background:repeating-linear-gradient(91deg,#0000 0 38px,#2c0d0416 38px 41px,#0000 41px 97px,#ffb86a08 97px 99px),linear-gradient(#7d3511,#4a1c08);box-shadow:0 -10px 30px #1a050259}
 [data-layout=front] .desk::before{content:'';position:absolute;inset:-9px 0 auto;height:9px;background:linear-gradient(#ffe28a,var(--gold) 45%,#b87812)}
@@ -346,7 +352,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  [data-layout=front] .buzzer{width:206px;margin:2px 0 4px}[data-phase=lobby] .buzzer{width:196px}.buzzer-slot{min-height:auto}
  [data-layout=front] .keys{justify-self:center;justify-content:center;gap:10px;max-width:none}[data-layout=front] .key{min-height:44px}
  [data-layout=front] :is(.key-links,.fine){justify-content:center;text-align:center;font-size:15px}[data-layout=front] .fine{font-size:14px}
- .cue{right:0;top:calc(var(--top) + 26px);font-size:min(12.5px,3.2vw);gap:.4em}.cue span{font-size:min(13.5px,3.4vw)}.news strong{font-size:1.78em}
+ .cue{right:0;top:calc(var(--top) + 26px);font-size:min(12.5px,3.2vw);gap:.4em}.cue span{font-size:min(13.5px,3.4vw)}:is([data-phase=mic-hunt],[data-phase=wrap]){--hunt:min(13px,3.3vw)}.hunt-cue{top:calc(var(--top) + 7px);font-size:var(--hunt)}.hunt-cue strong{font-size:1.75em}.news strong{font-size:1.78em}
  [data-phase=lobby] .key:is(#room-camera,#camera-toggle)[aria-pressed=false]::before{left:4px;translate:0;font-size:12px;padding:3px 8px}
  [data-layout=front] .key-links{gap:2px 14px}[data-layout=front] :is(.key-links button,.key-links a){font-size:14.5px}
  [data-layout=front] .countdown-note{text-align:center;font-size:20px}
@@ -375,8 +381,10 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  [data-layout=beside]:is([data-phase=host],[data-phase=boot],[data-phase=wave]) .say{display:none}
  .meter{padding:8px 13px 10px}.meter strong{margin-bottom:6px}.hunt-waveform{height:26px}#signal-label{margin-top:5px;font-size:15px}
  .has-3d .tile{font-size:11.5px}.tile-name{display:none}.tile-short{display:block}.tile-plate{font-size:1em;padding:.28em .5em}.tile-plate[data-mark=mic] .icon{display:none}.tile-bubble{font-size:11.5px;padding:3px 7px 4px;max-width:98%;bottom:20%;line-height:1.12}
- .mute-copy::after,.mute-copy .icon{inset:5% auto auto 4%;width:22px;height:18px}.mute-copy span{position:absolute;width:1px;overflow:hidden;clip-path:inset(50%)}.mute-copy .icon{padding:3px 5px}
+ .mute-copy::after,.mute-copy .icon{inset:5% auto auto 4%;width:22px;height:18px}.mute-copy span{position:absolute;width:1px;overflow:hidden;clip-path:inset(50%)}.mute-copy .icon{padding:3px 5px}.tile-bubble:not(:empty)~.mute-copy.is-quiet{opacity:0}
  [data-phase=mic-hunt] .tile-plate{max-width:94.8%}[data-phase=mic-hunt] .buzzer-slot{display:none}[data-phase=mic-hunt] .say{grid-column:1/-1}
+ /* The stage says what to do, so the desk only needs room for the meter. */
+ [data-layout=beside][data-phase=mic-hunt]{--desk:228px}#hunt-hint{display:none}
  /* The ending is one joke on a sign, so the stage comes first. The list needs the room six seconds later. */
  [data-phase=complete][data-layout=beside]{--desk:clamp(300px,50dvh,336px)}.no-3d[data-phase=complete][data-layout=beside],[data-recap][data-layout=beside]{--desk:62dvh}[data-recap] .desk{transition:height .5s var(--ease)}.has-3d[data-phase=complete]:not([data-recap]) :is(.key-links,.made-for){display:none}
  /* The red button is right there, so one link is enough. */
@@ -393,7 +401,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  @container people (max-height:73px){.human canvas{height:calc(100cqh - 15px);object-fit:cover}}
  .prize{padding:12px 15px 14px}.prize h3{font-size:18px}.prize p{font-size:15px}.prize .key{margin-top:8px}
  #workflow-dialog{border-left:0;padding:16px 18px 30px}.lamps{grid-template-columns:1fr}.drawer-heading h2{font-size:28px}
- .portrait-dialog{padding:20px 18px 24px}.portrait-dialog h2{font-size:28px}.draw-tools{flex-wrap:wrap}.draw-colors button{width:42px;height:42px}#avatar-choices{gap:9px}.dialog-actions{grid-template-columns:1fr}.dialog-actions.is-three{grid-template:"done done" "back skip"/auto 1fr;gap:12px}.portrait-dialog:has(.is-paper){--rest:408px}.is-three #draw-done{grid-area:done}.is-three .face-back{grid-area:back}.is-three #draw-skip{grid-area:skip}.casting .is-hot{order:-1}.casting .canvas-frame{margin-bottom:16px}.dialog-note{margin-top:14px;font-size:14.5px}
+ .portrait-dialog{padding:20px 18px 24px}.portrait-dialog h2{font-size:28px}.draw-tools{flex-wrap:wrap}.draw-colors button{width:42px;height:42px}#avatar-choices{gap:9px}.dialog-actions{grid-template-columns:1fr}.dialog-actions.is-three{grid-template:"done done" "back skip"/auto 1fr;gap:12px}.portrait-dialog:has(.is-paper){--rest:408px}.is-three :is(#draw-done,#casting-camera){grid-area:done}.is-three .face-back{grid-area:back}.is-three :is(#draw-skip,#casting-draw){grid-area:skip}.casting .is-hot{order:-1}.casting .canvas-frame{margin-bottom:16px}.dialog-note{margin-top:14px;font-size:14.5px}
 }
 /* Phones with little height, like an iPhone with the Safari bars showing: tighter, never cut off. */
 @media(max-width:480px) and (max-height:760px){.panel h2{font-size:clamp(18px,5.4vw,24px)}.no-3d .title{display:none}}
@@ -404,7 +412,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
  [data-layout=beside]:not([data-phase=complete]) .say{padding:7px 12px 8px}[data-layout=beside] .caption{font-size:14.5px}[data-layout=beside] .caption-who{margin-top:1px;font-size:13px}
  [data-phase=spotlight] h2+p:not(#room-prompt){display:none}
  #wave-meter{display:flex;align-items:center;gap:12px;padding:7px 12px 8px}#wave-meter strong{margin:0;white-space:nowrap}#wave-meter .meter-bulbs{flex:1}#wave-meter i{width:16px}
- [data-layout=beside]:is([data-phase=goodbyes],[data-phase=mic-hunt],[data-phase=wrap]) #view{top:calc(var(--top) + 8px)!important}
+ [data-layout=beside][data-phase=goodbyes] #view{top:calc(var(--top) + 8px)!important}[data-layout=beside][data-phase=mic-hunt]{--desk:204px}
 }
 /* Narrow phones: everything in the top bar and both lobby buttons stay on one line. */
 @media(max-width:374px){
@@ -434,7 +442,7 @@ dialog{color:var(--cream);border:0;padding:0}dialog::backdrop{background:#1a0502
 .no-3d .recap>.bulb{left:.4em;top:.4em;bottom:auto}.no-3d .recap-plate{inset:auto 0 0;border-radius:0;box-shadow:none}
 .no-3d :is(.flat-you,.flat-sam){display:block;position:absolute;left:50%;bottom:44px;translate:-50% 0;height:min(66%,430px);max-width:88%;aspect-ratio:8/5.6;border:9px solid #97160f;outline:3px solid var(--gold);outline-offset:-9px;border-radius:20px;overflow:hidden;background:var(--butter)}
 .no-3d :is(.flat-you,.flat-sam)>span{position:absolute;inset:auto 0 0;padding:7px;text-align:center;font:400 24px/1.1 Shrikhand,serif;color:var(--wine);background:var(--gold)}
-.no-3d .cue{right:0;top:2.6dvh}.no-3d[data-phase=spotlight] .flat-you{top:58%;width:min(520px,66%)}
+.no-3d .cue{right:0;top:2.6dvh}.no-3d:is([data-phase=mic-hunt],[data-phase=wrap]) .stage{padding-top:calc(5.4*var(--hunt) + 8px)}.no-3d .hunt-cue{top:8px}.no-3d[data-phase=spotlight] .flat-you{top:58%;width:min(520px,66%)}
 .no-3d .flat-sam canvas{display:block;width:100%;height:100%}
 .no-3d[data-layout=beside] :is(.flat-you,.flat-sam){bottom:auto;top:50%;translate:-50% -50%;height:auto;width:min(620px,78%)}.no-3d[data-layout=beside] .flat-sam{aspect-ratio:4/3;width:min(620px,78%,92dvh)}
 .no-3d[data-phase=lobby] :is(.flat-you,.flat-sam){height:min(54%,430px)}

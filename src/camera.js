@@ -54,7 +54,7 @@ export class Camera{
  forget(){this.counted=false;this.frames=[];this.moments={};this.positions=[];this.recordUntil=this.waveAt=this.lastSample=0;}
  // You have left, so the camera goes off at once. The ending is a rerun.
  rest(){
-  if(!this.active)return;
+  this.picked=false;if(!this.active)return;
   if(!this.moments.wave)this.cutMoments();
   const film=this.moments;this.stop();
   if(film.wave?.length){this.moments=film;this.rerun=true;}
@@ -64,18 +64,25 @@ export class Camera{
 
  /* ---------- before the show ---------- */
 
+ // You picked a face on the start screen, so nobody asks for one again until this
+ // goodbye is over. The note survives a reload and the way to the private meeting.
+ get picked(){try{return sessionStorage.getItem('goodbye-picked')==='yes';}catch{return false;}}
+ set picked(yes){try{if(yes)sessionStorage.setItem('goodbye-picked','yes');else sessionStorage.removeItem('goodbye-picked');}catch{}}
  // Your camera if you like, otherwise ten seconds to draw. Resolves true when
- // the others in the room have a new face to look at.
+ // the others in the room have a new face to look at, and null for whoever went
+ // back to the start.
  async getReady(onLive){
   if(this.active)return this.portrait.lots();
+  if(this.picked){this.chosen=true;return false;}
   this.hurried=false;
   // Whoever goes back from the drawing gets the question again.
   for(;;){
    const answer=await this.canAsk()?await askForCamera(this,onLive):'draw';
-   this.chosen=answer!=='late';
+   this.chosen=!['late','back'].includes(answer);if(answer==='back')return null;
    if(answer==='on'||answer==='late')return this.portrait.lots();
    const lead={declined:'No camera, no problem. You have ten seconds.',dead:'Your camera did not answer. You have ten seconds.'}[answer];
-   if(await this.portrait.edit({...(lead?{lead}:{}),back:await this.canAsk()?'Back':''})||this.hurried)return true;
+   if(await this.portrait.edit({...(lead?{lead}:{}),back:'Back'})||this.hurried)return true;
+   if(!await this.canAsk()){this.chosen=false;return null;}
   }
  }
  // There is nothing to ask without a camera, or after a "never" to the browser.
@@ -91,7 +98,7 @@ export class Camera{
 
  setPhase(phase){
   if(this.phase===phase)return;
-  this.phase=phase;this.phaseAt=performance.now();this.gestureSent=false;this.positions=[];this.downSince=0;
+  this.phase=phase;this.phaseAt=performance.now();this.gestureSent=false;this.positions=[];this.downSince=0;if(phase!=='spotlight')this.byHand=false;
   if(phase==='host'&&!this.rerun)this.forget();
  }
  sample=()=>{
@@ -132,7 +139,8 @@ export class Camera{
   if(!hand?.open){
    this.downSince||=now;
    if(now-this.downSince>500)this.counted=false;
-   if(this.phase==='spotlight'&&now-Math.max(this.downSince,this.phaseAt+2000)>1200)this.gesture('decline');
+   // Raised with the button? Then there is no hand that could come down.
+   if(this.phase==='spotlight'&&this.byHand&&now-Math.max(this.downSince,this.phaseAt+2000)>1200)this.gesture('decline');
    return;
   }
   this.downSince=0;
@@ -144,13 +152,13 @@ export class Camera{
    this.positions=[...this.positions,{x:hand.tip,t:now}].filter(p=>p.t>now-2500);
    const xs=this.positions.map(p=>p.x),held=now-this.positions[0].t,moved=Math.max(...xs)-Math.min(...xs)>.015;
    if(xs.length>=3&&held>=(moved?500:1200))this.gesture('wave');
-  }else if(this.phase==='spotlight')this.counted=true;
+  }else if(this.phase==='spotlight')this.counted=this.byHand=true;
   // A raised hand stops the exit once. It has to come down before it counts again,
   // or whoever keeps it up would never get out.
-  else if(this.phase==='countdown'&&now-this.phaseAt>600&&!this.counted){this.counted=true;this.gesture('raise');}
+  else if(this.phase==='countdown'&&now-this.phaseAt>600&&!this.counted){this.counted=this.byHand=true;this.gesture('raise');}
  }
  // Down for a moment already: the room may say goodbye to your question.
- get lowered(){return this.phase==='spotlight'&&(this.gestureSent||this.active&&this.downSince>0&&performance.now()-Math.max(this.downSince,this.phaseAt+1200)>500);}
+ get lowered(){return this.phase==='spotlight'&&(this.gestureSent||this.active&&this.byHand&&this.downSince>0&&performance.now()-Math.max(this.downSince,this.phaseAt+1200)>500);}
  gesture(name){if(this.gestureSent)return;this.gestureSent=true;this.onGesture(name);}
 
  /* ---------- cutting the moments ---------- */

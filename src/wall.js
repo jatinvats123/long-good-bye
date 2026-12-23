@@ -47,8 +47,8 @@ const TURN=['Yes? Go ahead.','Everybody is listening.','Take your time.','We can
 export const yourTurn=how=>cue('your-turn',TURN[0],esc(how));
 // Somebody else did something, and now it concerns you as well.
 export const news=(line,how,brief=false)=>cue(brief?'news is-brief':'news',esc(line),esc(how));
-export function askAgain(lowered){
- const el=document.querySelector('.your-turn strong');if(!el)return;el.since??=performance.now();
+export function askAgain(lowered,how){
+ const el=document.querySelector('.your-turn strong');if(!el)return;el.since??=performance.now();if(el.nextSibling.textContent!==how)el.nextSibling.textContent=how;
  const n=Math.floor((performance.now()-el.since)/2600),line=lowered?'Okay. Never mind.':TURN[Math.min(n,TURN.length-1)];
  if(el.textContent!==line){el.textContent=line;el.classList.remove('is-new');void el.offsetWidth;el.classList.add('is-new');}
 }
@@ -57,4 +57,20 @@ const MOUSE='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6
 const waveLine=({by,how})=>'<i class="swing">'+(by==='mouse'?MOUSE:icon('palm'))+'</i>'+esc(how);
 export const waveCue=wave=>cue('wave-cue','Wave goodbye!',waveLine(wave));
 export function changeWave(wave){const el=document.querySelector('.wave-cue span');if(el&&el.by!==wave.by){el.by=wave.by;el.innerHTML=waveLine(wave);}}
+// Somebody left the microphone on. Say what to do, and after a while also where.
+const HUNT='hunt-cue';
+function huntCue(stage,line,next){
+ let el=stage.querySelector('.'+HUNT);if(!el){stage.insertAdjacentHTML('beforeend',cue(HUNT,'',''));el=stage.lastElementChild;el.since=performance.now();}
+ if(el.said===line+next)return;el.said=line+next;const[big,small]=el.children;big.textContent=line;small.textContent=next;big.classList.remove('is-new');void big.offsetWidth;big.classList.add('is-new');
+}
+export function whoIsEating(stage,mic,{found,tried}){
+ const now=performance.now(),since=now-(stage.querySelector('.'+HUNT)?.since??now),last=Math.max(0,...tried.values()),left=11-tried.size;
+ const touch=matchMedia('(hover: none)').matches,how=touch?'Tap the one who is eating.':'Press Mute on the loud one.';
+ if(found||mic.muted)return huntCue(stage,found?'Got them!':'Sam found them.',mic.quiet?'Silence. Finally.':'Now nobody make a sound.');
+ if(last&&now-last<2200)return huntCue(stage,'Not that one.',left+' left. '+how);
+ if(since>8000)return huntCue(stage,'Psst. Look at “At lunch”.',touch?'Tap that one.':'Press Mute on that one.');
+ huntCue(stage,'Who is eating?',touch?how:'Move your mouse over the TVs. '+how);
+}
+// Nothing to do here, so say that as well.
+export const almostOut=stage=>huntCue(stage,'Almost out!','Sam is opening the door. You don’t have to do anything.');
 export const alone=(name='You')=>'<div class="flat-you">'+mediaFrame(name)+'<span>'+esc(name)+'</span></div>';

@@ -34,6 +34,7 @@ The public game is [server/rooms-workflow.js](../server/rooms-workflow.js).
 - The browser subscribes first and then asks for a snapshot, so it never misses a change. An authorised endpoint hands out a scoped key. If the live connection cannot be opened, or goes silent in the middle of a goodbye, the page asks for a snapshot every few seconds instead.
 - An open tab costs almost nothing. Being present is a timestamp in SQLite, not a run. One sleeping run per room wakes up every few minutes and clears the seats of people who are gone.
 - Pull the plug on the server in the middle of a goodbye and start it again: the goodbye carries on where it was, because every step before that is saved. If the server stays away longer than every retry, the next sign-in of an open tab notices a goodbye that has been silent for 90 seconds and lets its people go with an apology.
+- An open connection can be dead without saying so. When the page finds news that the connection never brought, it takes a new one, and looks every second until that one speaks ([src/live.js](../src/live.js)).
 - No timer in the browser moves the story along. Browser timers only sample your camera, smooth the movements, say that you are still there and reconnect.
 - The public counters count visitors seen in the last 90 seconds. Each escape counts once. “Today” means today in UTC.
 
@@ -44,7 +45,7 @@ The public game is [server/rooms-workflow.js](../server/rooms-workflow.js).
 - The hand and face models run in a Web Worker ([src/eyes-worker.js](../src/eyes-worker.js)), so looking for your wave does not hold up the picture. If a browser cannot do that, the page watches your hand itself.
 - [src/camera.js](../src/camera.js) keeps the last 20 seconds in memory: 8 small pictures a second. The face model scores half-closed eyes and an open mouth for the awkward still. Mouth, looking away, standing still and movement choose the other moments. Without a face model the choice is made from movement alone, and the game says so.
 - [shared.js](../shared.js) says how each copy is shown. Frozen holds one still. Muted stays silent. Enthusiast runs at double speed. The phone is sideways. The old laptop is four seconds late. Hotel Wi-Fi only changes its picture when an Inngest run says so. The echo waits for its debounce.
-- Without a camera you draw ([src/face.js](../src/face.js)), or choose a face, hair and something extra in three clicks. The clock gives you ten seconds and starts with your first line. Every step has a way back, up to the question for your camera. The copies change that drawing and repeat your wave.
+- Without a camera you draw ([src/face.js](../src/face.js)), or choose a face, hair and something extra in three clicks. The clock gives you ten seconds and starts with your first line. Every step has a way back, up to the question for your camera. Whoever picks a face on the start screen is not asked again until the goodbye is over. The copies change that drawing and repeat your wave.
 - Pictures for the photo strip stay in the session storage of this tab, recordings stay in memory. Closing the tab removes both.
 - Every scene works without a camera and without a microphone.
 
@@ -57,7 +58,7 @@ The public game is [server/rooms-workflow.js](../server/rooms-workflow.js).
 
 ## The private meeting
 
-`/?private=1` is a longer game for one, about two minutes, in [server/workflow.js](../server/workflow.js). It uses all twelve features in its own way:
+`/?private=1` is a longer game for one, about a minute and a half, in [server/workflow.js](../server/workflow.js). It uses all twelve features in its own way:
 
 | Feature | In the private meeting |
 |---|---|
@@ -77,7 +78,7 @@ The public game is [server/rooms-workflow.js](../server/rooms-workflow.js).
 How you play it:
 
 - Wave at the camera, shake the mouse, press W or Space, or hit the red button.
-- In the microphone hunt, move over the televisions and listen for the chewing. The waveform works without sound. Click a Mute button, or reach it with Tab and press M. The server decides whether that was the right one, and when it is quiet.
+- In the microphone hunt, the stage says what to do, and after eight seconds also where to look. Move over the televisions and listen for the chewing. The waveform works without sound. Click a Mute button, or reach it with Tab and press M. The server decides whether that was the right one, and when it is quiet.
 - Press H in the first countdown to raise your hand. If you don't, the game mistakes your earlier wave for one.
 - Lower your hand, press Space, or press **Stop talking**.
 - After you have left, your phone joins the meeting. That is one more step on the server, and it never starts the meeting again.
