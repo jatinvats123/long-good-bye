@@ -73,7 +73,7 @@ Evidence JSON, screenshots and scheduler logs are ignored under `test-results/`.
 The earlier persisted local scheduler history was preserved in
 `data/dev-history-before-shared-rooms-20261221/` before starting a clean Dev
 Server, so the invalid sub-second-throttle test jobs are not resumed.
-Run commands are in README.md. Room functions use the SDK's recommended blocking
+The commands are in [the details](details.md#checks). Room functions use the SDK's recommended blocking
 checkpoints; this removed the `run not found` errors observed with buffered
 checkpoints under bursts. The final Dev Server log still includes local
 pause-cleanup/socket-close warnings and the intentional duplicate-tab failure;
@@ -81,7 +81,7 @@ the 100 load clients had no errors or missing goodbyes.
 
 ## Remaining inputs and limits
 
-The human voices were added on 22 December, see `public/voices/README.md`. A
+The human voices were added on 22 December, see [the voices](../public/voices/README.md). A
 file that cannot load stays silent, with its words on screen. Optional
 microphone playback is fully local.
 

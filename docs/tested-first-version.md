@@ -19,4 +19,4 @@ Cloud evidence:
 
 These outcomes measure the browser-triggered download, not whether someone later opened the file. Cloud scoring and orchestration are live through an outbound Connect worker. At the time the frontend was served locally on port 3002. It has been public on Render since 22 December.
 
-The earlier portrait stand-in has since been removed. See FEATURE-VERIFICATION.md for the drawing, capture and shared-room checks. Screenshots, gameplay data, photos and credentials are excluded from Git. Reproduction commands are in README.md.
+The earlier portrait stand-in has since been removed. See [the rooms](tested-rooms.md) for the drawing, capture and shared-room checks. Screenshots, gameplay data, photos and credentials are excluded from Git. The commands are in [the details](details.md#checks).
