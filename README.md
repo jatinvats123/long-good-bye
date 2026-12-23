@@ -11,16 +11,16 @@ It takes less than a minute. A camera is best, a cartoon of you is fine too.
 <a href="https://the-long-goodbye.onrender.com">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/link-picture.jpg">
-    <img src="docs/film.webp" width="960" alt="A 16 second film of the game, played by me. I press a big red Leave button. The host's agenda grows from 3 to 47 items. I wave at my camera. Eleven copies of me say goodbye on old televisions: one yawns, one is sideways, one is frozen with an open mouth. A raised hand cancels the exit. At last a sign says: this meeting could have been an event.">
+    <img src="docs/film.webp" width="840" alt="A 17 second film of the game, played by me. I press a big red Leave button. Twelve old televisions switch on, and I am on all of them. The host's agenda grows from 3 to 47 items. I wave at my camera. Eleven copies of me say goodbye: one is sideways, one is on bad Wi-Fi, one has an echo. I raise a hand, and the exit is cancelled. At last a sign says: this meeting could have been an event.">
   </picture>
 </a>
 
 <sub>That's me, trying to leave on the live site.</sub>
 
 <details>
-<summary><b>Watch the full film with sound</b> (48 seconds). The voices are me too.</summary>
+<summary><b>Watch the full film with sound</b> (70 seconds). The voices are me too.</summary>
 
-https://github.com/user-attachments/assets/dd734f88-b68d-4816-a9ee-6bafb6e79347
+https://github.com/user-attachments/assets/9bbfc017-dc1f-4a2d-83ff-a7be5d84817c
 
 </details>
 
