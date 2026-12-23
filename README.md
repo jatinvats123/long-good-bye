@@ -52,7 +52,7 @@ Press **Behind the goodbye** while you play to see the real runs. At the end, th
 ## One click, drawn
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"rankSpacing": 26, "nodeSpacing": 34, "wrappingWidth": 330}, "themeVariables": {"fontSize": "15px", "primaryColor": "#ffe3a1", "primaryTextColor": "#3a1206", "primaryBorderColor": "#c8321f", "lineColor": "#d9572b", "edgeLabelBackground": "#ffc53a"}}}%%
+%%{init: {"theme": "base", "flowchart": {"rankSpacing": 26, "nodeSpacing": 34, "wrappingWidth": 330}, "themeVariables": {"fontSize": "15px", "primaryColor": "#ffe3a1", "primaryTextColor": "#3a1206", "primaryBorderColor": "#c8321f", "lineColor": "#d9572b"}}}%%
 flowchart TD
   leave(["You press Leave"]) --> sam["Sam's agenda: 3, 12, 47<br/>durable steps"]
   sam --> people["One goodbye for each person<br/>fan-out"]
@@ -61,12 +61,10 @@ flowchart TD
   wave --> mute["Find the unmute button<br/>invoke"]
   mute --> speak["Three may speak at once, you go first<br/>concurrency keys, priority"]
   speak --> bye["Bye! Bye! Bye!<br/>batching"]
-  bye --> door["Six seconds to the exit<br/>sleep and cancel"]
+  bye --> door["Six seconds to the exit,<br/>unless somebody raises a hand<br/>sleep and cancel"]
   copies --> door
   door --> out(["This meeting could have been an event"])
-  out --> notes["The minutes, by one of two AI notetakers<br/>agent evals"]
-  door -- "somebody raises a hand" --> floor["They have the floor"]
-  floor --> door
+  out --> notes["Minutes by one of two AI notetakers<br/>agent evals"]
 ```
 
 ## What is real and what is a joke
